@@ -446,3 +446,5 @@ const s = StyleSheet.create({
   board: { backgroundColor: '#FFE8D6', padding: 6, borderRadius: 18, borderWidth: 2, borderColor: '#FFCCA8' },
   cell: { width: CELL, height: CELL, margin: 2, backgroundColor: '#FFF', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   active: { backgroundColor: '#FFF0E5', borderWidth: 2.5, borderColor: '#FF7A59', transform: [{ scale: 1.08 }] },
+  });
+  
