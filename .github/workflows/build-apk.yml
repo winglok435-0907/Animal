@@ -92,14 +92,18 @@ jobs:
             -storepass "PetPop2026" -keypass "PetPop2026" \
             -dname "CN=PetPop, OU=Game, O=WingLok, L=HK, S=HK, C=HK"
 
-      - name: Configure Gradle Release Signing & ProGuard Rules
+      - name: Configure Gradle Release Signing & Disable R8 Stripping
         run: |
           cd temp-app
+          echo "android.enableProguardInReleaseBuilds=false" >> android/gradle.properties
           echo "-keep class expo.modules.** { *; }" >> android/app/proguard-rules.pro
-          echo "-dontwarn expo.modules.**" >> android/app/proguard-rules.pro
+          echo "-keep class com.google.android.exoplayer2.** { *; }" >> android/app/proguard-rules.pro
+          echo "-keep class androidx.media3.** { *; }" >> android/app/proguard-rules.pro
           node -e '
             const fs = require("fs");
             let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
+            gradle = gradle.replace(/minifyEnabled\s+true/g, "minifyEnabled false");
+            gradle = gradle.replace(/shrinkResources\s+true/g, "shrinkResources false");
             const releaseSigning = `
                 release {
                     storeFile file("petpop-release.keystore")
