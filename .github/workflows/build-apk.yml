@@ -1,0 +1,114 @@
+name: Build PetPop Release AAB & Test APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install ImageMagick for Icon Generation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
+      - name: Create Expo Project & Process Icons
+        run: |
+          npx create-expo-app@latest temp-app --template blank --yes
+          cp App.js temp-app/App.js
+          mkdir -p temp-app/assets
+
+          if [ -f "icon.png" ]; then
+            cp icon.png temp-app/assets/icon.png
+            cp icon.png temp-app/assets/splash-icon.png
+            convert icon.png -resize 656x656 -background none -gravity center -extent 1024x1024 temp-app/assets/adaptive-icon.png
+          else
+            convert -size 1024x1024 xc:"#FF7A59" -fill white -gravity center -pointsize 260 -annotate 0 "POP" temp-app/assets/icon.png
+            cp temp-app/assets/icon.png temp-app/assets/splash-icon.png
+            convert -size 1024x1024 xc:none -fill white -gravity center -pointsize 200 -annotate 0 "POP" temp-app/assets/adaptive-icon.png
+          fi
+
+          cd temp-app
+          node -e '
+            const fs = require("fs");
+            const appJson = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            appJson.expo.name = "碰碰消";
+            appJson.expo.slug = "petpop-game";
+            appJson.expo.version = "1.0.0";
+            appJson.expo.icon = "./assets/icon.png";
+            appJson.expo.android = {
+              package: "com.winglok.petpop",
+              versionCode: 1,
+              adaptiveIcon: {
+                foregroundImage: "./assets/adaptive-icon.png",
+                backgroundColor: "#FF7A59"
+              }
+            };
+            fs.writeFileSync("app.json", JSON.stringify(appJson, null, 2));
+          '
+          npx expo prebuild --platform android --no-install
+
+      - name: Generate Release Keystore
+        run: |
+          cd temp-app/android/app
+          keytool -genkey -v -keystore petpop-release.keystore \
+            -alias petpop-key -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "PetPop2026" -keypass "PetPop2026" \
+            -dname "CN=PetPop, OU=Game, O=WingLok, L=HK, S=HK, C=HK"
+
+      - name: Configure Gradle Release Signing
+        run: |
+          cd temp-app
+          node -e '
+            const fs = require("fs");
+            let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
+            const releaseSigning = `
+                release {
+                    storeFile file("petpop-release.keystore")
+                    storePassword "PetPop2026"
+                    keyAlias "petpop-key"
+                    keyPassword "PetPop2026"
+                }
+            `;
+            gradle = gradle.replace(/signingConfigs\s*\{/, "signingConfigs {" + releaseSigning);
+            gradle = gradle.replace(/buildTypes\s*\{\s*release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.debug/, (match) => {
+              return match.replace("signingConfigs.debug", "signingConfigs.release");
+            });
+            fs.writeFileSync("android/app/build.gradle", gradle);
+          '
+
+      - name: Build Release AAB & APK
+        run: |
+          cd temp-app/android
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease
+
+      - name: Prepare Release Artifacts
+        run: |
+          mkdir -p release-output
+          cp temp-app/android/app/build/outputs/apk/release/app-release.apk ./release-output/PetPop-v1-test.apk
+          cp temp-app/android/app/build/outputs/bundle/release/app-release.aab ./release-output/PetPop-v1-release.aab
+          cp temp-app/android/app/petpop-release.keystore ./release-output/petpop-release.keystore
+
+      - name: Upload Release AAB, Test APK & Keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: PetPop-GooglePlay-Release-v1
+          path: release-output/
