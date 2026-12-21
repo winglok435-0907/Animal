@@ -92,9 +92,11 @@ jobs:
             -storepass "PetPop2026" -keypass "PetPop2026" \
             -dname "CN=PetPop, OU=Game, O=WingLok, L=HK, S=HK, C=HK"
 
-      - name: Configure Gradle Release Signing
+      - name: Configure Gradle Release Signing & ProGuard Rules
         run: |
           cd temp-app
+          echo "-keep class expo.modules.** { *; }" >> android/app/proguard-rules.pro
+          echo "-dontwarn expo.modules.**" >> android/app/proguard-rules.pro
           node -e '
             const fs = require("fs");
             let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
