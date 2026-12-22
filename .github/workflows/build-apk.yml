@@ -31,7 +31,7 @@ jobs:
 
       - name: Create Expo Project, Audio & Process Icons
         run: |
-          npx create-expo-app@latest temp-app --template blank --yes
+          npx create-expo-app@latest temp-app --template blank@sdk-52 --yes
           cp App.js temp-app/App.js
           mkdir -p temp-app/assets
 
@@ -48,8 +48,8 @@ jobs:
           fi
 
           cd temp-app
-          npx expo install expo-av
-          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="碰碰消";j.expo.slug="petpop-game";j.expo.version="1.0.3";j.expo.icon="./assets/icon.png";j.expo.android={package:"com.winglok.petpop",versionCode:3,adaptiveIcon:{foregroundImage:"./assets/adaptive-icon.png",backgroundColor:"#FF7A59"}};fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
+          npx expo install expo-av expo-asset
+          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="碰碰消";j.expo.newArchEnabled=false;j.expo.slug="petpop-game";j.expo.version="1.0.4";j.expo.icon="./assets/icon.png";j.expo.android={package:"com.winglok.petpop",versionCode:4,adaptiveIcon:{foregroundImage:"./assets/adaptive-icon.png",backgroundColor:"#FF7A59"}};fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
           npx expo prebuild --platform android --no-install
 
       - name: Generate Release Keystore
@@ -80,12 +80,12 @@ jobs:
       - name: Prepare Release Artifacts
         run: |
           mkdir -p release-output
-          cp temp-app/android/app/build/outputs/apk/release/app-release.apk ./release-output/PetPop-v3-test.apk
-          cp temp-app/android/app/build/outputs/bundle/release/app-release.aab ./release-output/PetPop-v3-release.aab
+          cp temp-app/android/app/build/outputs/apk/release/app-release.apk ./release-output/PetPop-v4-test.apk
+          cp temp-app/android/app/build/outputs/bundle/release/app-release.aab ./release-output/PetPop-v4-release.aab
           cp temp-app/android/app/petpop-release.keystore ./release-output/petpop-release.keystore
 
       - name: Upload Release AAB, Test APK & Keystore
         uses: actions/upload-artifact@v4
         with:
-          name: PetPop-GooglePlay-Release-v3
+          name: PetPop-GooglePlay-Release-v4
           path: release-output/
