@@ -132,11 +132,11 @@ const BASIC_ANIMALS = [
 ];
 
 const COIN_PACKS = [
-  { id: 'coins_28', hkd: 28, base: 300, bonus: 0, total: 300, tag: '入門體驗' },
-  { id: 'coins_48', hkd: 48, base: 520, bonus: 80, total: 600, tag: '加贈 15%' },
-  { id: 'coins_108', hkd: 108, base: 1200, bonus: 300, total: 1500, tag: '🔥 最受歡迎', hot: true },
-  { id: 'coins_216', hkd: 216, base: 2500, bonus: 700, total: 3200, tag: '超值禮包' },
-  { id: 'coins_532', hkd: 532, base: 6200, bonus: 1800, total: 8000, tag: '👑 至尊神寵包', best: true },
+  { id: 'coins_28', hkd: 28, total: 300, bonus: 0, tag: '入門體驗' },
+  { id: 'coins_48', hkd: 48, total: 600, bonus: 80, tag: '加贈 15%' },
+  { id: 'coins_108', hkd: 108, total: 1500, bonus: 300, tag: '🔥 最受歡迎' },
+  { id: 'coins_216', hkd: 216, total: 3200, bonus: 700, tag: '超值禮包' },
+  { id: 'coins_532', hkd: 532, total: 8000, bonus: 1800, tag: '👑 至尊神寵包', best: true },
 ];
 
 const MINI_BOSSES = [
@@ -146,96 +146,90 @@ const MINI_BOSSES = [
   { name: '隕石巨蠍怪', emoji: '🦂' },
 ];
 
-const LEVELS = [
-  {
-    level: 1, title: '綠野初遇', theme: 'forest', moves: 22, animalCount: 3,
-    shape: 'full', obstacles: [{ r: 3, c: 2, hp: 1 }, { r: 3, c: 3, hp: 1 }, { r: 3, c: 4, hp: 1 }],
-    collect: null, chameleons: 0, boss: null, reward: 120
-  },
-  {
-    level: 2, title: '十字聖殿', theme: 'forest', moves: 24, animalCount: 3,
-    shape: 'cross', obstacles: [{ r: 2, c: 3, hp: 1 }, { r: 4, c: 3, hp: 1 }, { r: 3, c: 2, hp: 1 }, { r: 3, c: 4, hp: 1 }],
-    collect: { id: 'cat', emoji: '🐱', name: '咪咪', count: 18 }, chameleons: 0, boss: null, reward: 150
-  },
-  {
-    level: 3, title: '變色龍峽谷', theme: 'forest', moves: 26, animalCount: 4,
-    shape: 'hourglass', obstacles: [{ r: 4, c: 2, hp: 1 }, { r: 4, c: 3, hp: 2 }, { r: 4, c: 4, hp: 1 }],
-    collect: null, chameleons: 4, boss: null, reward: 180
-  },
-  {
-    level: 4, title: '回字迷宮', theme: 'beach', moves: 26, animalCount: 4,
-    shape: 'hollow', obstacles: [{ r: 1, c: 3, hp: 2 }, { r: 5, c: 3, hp: 2 }, { r: 3, c: 1, hp: 2 }, { r: 3, c: 5, hp: 2 }],
-    collect: { id: 'dog', emoji: '🐶', name: '旺財', count: 22 }, chameleons: 0, boss: null, reward: 220
-  },
-  {
-    level: 5, title: '愛心海灣', theme: 'beach', moves: 28, animalCount: 5,
-    shape: 'diamond', obstacles: [{ r: 3, c: 3, hp: 3 }, { r: 2, c: 3, hp: 2 }, { r: 4, c: 3, hp: 2 }],
-    collect: { id: 'rabbit', emoji: '🐰', name: '雪球', count: 20 }, chameleons: 2, boss: null, reward: 260
-  },
-];
-
 const getLevelConfig = (lvl) => {
   if (lvl % 50 === 0) {
     return {
-      level: lvl,
-      title: `👑 星界大魔王`,
-      theme: 'starlight_mega',
-      moves: 35,
-      animalCount: 5,
-      shape: 'diamond',
+      level: lvl, title: '👑 星界大魔王', theme: 'starlight_mega', moves: 35, animalCount: 5, shape: 'diamond',
       obstacles: [{ r: 2, c: 3, hp: 3 }, { r: 4, c: 3, hp: 3 }, { r: 3, c: 2, hp: 3 }, { r: 3, c: 4, hp: 3 }],
-      collect: null,
-      chameleons: 0,
-      boss: { name: '混沌星界魔王', emoji: '👹', maxHp: 35, isMega: true },
-      reward: 2000 + lvl * 20,
+      collect: null, chameleons: 0, boss: { name: '混沌星界魔王', emoji: '👹', maxHp: 35, isMega: true }, reward: 2000 + lvl * 20,
     };
   }
   if (lvl % 10 === 0) {
     const mb = MINI_BOSSES[(lvl / 10 - 1) % MINI_BOSSES.length];
     return {
-      level: lvl,
-      title: `🌌 星光小Boss`,
-      theme: 'starlight',
-      moves: 28,
-      animalCount: 4,
-      shape: 'cross',
+      level: lvl, title: '🌌 星光小Boss', theme: 'starlight', moves: 28, animalCount: 4, shape: 'cross',
       obstacles: [{ r: 3, c: 2, hp: 2 }, { r: 3, c: 4, hp: 2 }],
-      collect: null,
-      chameleons: 0,
-      boss: { name: mb.name, emoji: mb.emoji, maxHp: 15, isMega: false },
-      reward: 500 + lvl * 15,
+      collect: null, chameleons: 0, boss: { name: mb.name, emoji: mb.emoji, maxHp: 15, isMega: false }, reward: 500 + lvl * 15,
     };
   }
-  if (lvl <= LEVELS.length) return LEVELS[lvl - 1];
+  if (lvl === 1) return { level: 1, title: '綠野初遇', theme: 'forest', moves: 22, animalCount: 3, shape: 'full', obstacles: [{ r: 3, c: 2, hp: 1 }, { r: 3, c: 3, hp: 1 }, { r: 3, c: 4, hp: 1 }], collect: null, chameleons: 0, boss: null, reward: 120 };
+  if (lvl === 2) return { level: 2, title: '十字聖殿', theme: 'forest', moves: 24, animalCount: 3, shape: 'cross', obstacles: [{ r: 2, c: 3, hp: 1 }, { r: 4, c: 3, hp: 1 }, { r: 3, c: 2, hp: 1 }, { r: 3, c: 4, hp: 1 }], collect: { id: 'cat', emoji: '🐱', count: 18 }, chameleons: 0, boss: null, reward: 150 };
+  if (lvl === 3) return { level: 3, title: '變色龍峽谷', theme: 'forest', moves: 26, animalCount: 4, shape: 'hourglass', obstacles: [{ r: 4, c: 2, hp: 1 }, { r: 4, c: 3, hp: 2 }, { r: 4, c: 4, hp: 1 }], collect: null, chameleons: 4, boss: null, reward: 180 };
+  if (lvl === 4) return { level: 4, title: '回字迷宮', theme: 'beach', moves: 26, animalCount: 4, shape: 'hollow', obstacles: [{ r: 1, c: 3, hp: 2 }, { r: 5, c: 3, hp: 2 }, { r: 3, c: 1, hp: 2 }, { r: 3, c: 5, hp: 2 }], collect: { id: 'dog', emoji: '🐶', count: 22 }, chameleons: 0, boss: null, reward: 220 };
+
   const shapes = ['full', 'cross', 'hourglass', 'hollow', 'diamond'];
   const themes = ['forest', 'beach', 'snow'];
   const shape = shapes[(lvl - 1) % shapes.length];
   const theme = themes[Math.floor((lvl - 1) / 3) % themes.length];
-  const animalCount = lvl <= 4 ? 4 : lvl <= 7 ? 5 : 6;
+  const animalCount = lvl <= 7 ? 5 : 6;
   const targetPet = BASIC_ANIMALS[lvl % animalCount];
   return {
-    level: lvl,
-    title: `奇幻第 ${lvl} 關`,
-    theme,
-    moves: 25 + (lvl % 5),
-    animalCount,
-    shape,
-    obstacles: [
-      { r: 2, c: 2, hp: 1 }, { r: 2, c: 4, hp: 1 },
-      { r: 3, c: 3, hp: 3 }, { r: 4, c: 2, hp: 2 }, { r: 4, c: 4, hp: 2 }
-    ],
-    collect: { id: targetPet.id, emoji: targetPet.emoji, name: '萌寵', count: 18 + (lvl % 8) },
-    chameleons: lvl % 2 === 1 ? 3 : 0,
-    boss: null,
-    reward: 150 + lvl * 15,
+    level: lvl, title: `奇幻第 ${lvl} 關`, theme, moves: 25 + (lvl % 5), animalCount, shape,
+    obstacles: [{ r: 2, c: 2, hp: 1 }, { r: 2, c: 4, hp: 1 }, { r: 3, c: 3, hp: 3 }, { r: 4, c: 2, hp: 2 }, { r: 4, c: 4, hp: 2 }],
+    collect: { id: targetPet.id, emoji: targetPet.emoji, count: 18 + (lvl % 8) },
+    chameleons: lvl % 2 === 1 ? 3 : 0, boss: null, reward: 150 + lvl * 15,
   };
 };
 
 const isCellActive = (shape, r, c) => {
-  if (shape === 'cross') {
-    if ((r < 2 || r > 4) && (c < 2 || c > 4)) return false;
-  } else if (shape === 'hourglass') {
-    export default function App() {
+  if (shape === 'cross' && (r < 2 || r > 4) && (c < 2 || c > 4)) return false;
+  if (shape === 'hourglass' && (((r === 2 || r === 4) && (c === 0 || c === 6)) || (r === 3 && (c <= 1 || c >= 5)))) return false;
+  if (shape === 'hollow' && r >= 2 && r <= 4 && c >= 2 && c <= 4) return false;
+  if (shape === 'diamond' && Math.abs(r - 3) + Math.abs(c - 3) > 4) return false;
+  return true;
+};
+
+const checkBoardHasMatch = (g) => {
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE - 2; c++) {
+      const a = g[r][c], b = g[r][c + 1], d = g[r][c + 2];
+      if (a && b && d && a.type !== 'obstacle' && !a.isChameleon && a.type === b.type && a.type === d.type) return true;
+    }
+  }
+  for (let c = 0; c < BOARD_SIZE; c++) {
+    for (let r = 0; r < BOARD_SIZE - 2; r++) {
+      const a = g[r][c], b = g[r + 1][c], d = g[r + 2][c];
+      if (a && b && d && a.type !== 'obstacle' && !a.isChameleon && a.type === b.type && a.type === d.type) return true;
+    }
+  }
+  return false;
+};
+
+const hasAnyValidMove = (g) => {
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const a = g[r][c];
+      if (!a || a.type === 'obstacle') continue;
+      if (a.special === 'rainbow') return true;
+      const dirs = [{ dr: 0, dc: 1 }, { dr: 1, dc: 0 }];
+      for (const d of dirs) {
+        const nr = r + d.dr, nc = c + d.dc;
+        if (nr < BOARD_SIZE && nc < BOARD_SIZE) {
+          const b = g[nr][nc];
+          if (!b || b.type === 'obstacle') continue;
+          if (b.special === 'rainbow') return true;
+          const copy = g.map(row => row.slice());
+          copy[r][c] = b;
+          copy[nr][nc] = a;
+          if (checkBoardHasMatch(copy)) return true;
+        }
+      }
+    }
+  }
+  return false;
+};
+
+export default function App() {
   const [tab, setTab] = useState('map');
   const [coins, setCoins] = useState(500);
   const [unlockedPets, setUnlockedPets] = useState([]);
@@ -280,7 +274,6 @@ const isCellActive = (shape, r, c) => {
   const soundsRef = useRef({});
   const stateRef = useRef({});
 
-  // 背景飄動循環動畫（雲朵、星光、花瓣）
   useEffect(() => {
     Animated.loop(
       Animated.sequence([
@@ -290,11 +283,10 @@ const isCellActive = (shape, r, c) => {
     ).start();
   }, []);
 
-  // 讀取本地存檔
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem('PETPOP_SAVE_V3');
+        const raw = await AsyncStorage.getItem('PETPOP_SAVE_V4');
         if (raw) {
           const d = JSON.parse(raw);
           if (d.coins !== undefined) setCoins(d.coins);
@@ -318,10 +310,9 @@ const isCellActive = (shape, r, c) => {
 
   useEffect(() => {
     const saveObj = { coins, unlockedPets, equippedPet, unlockedSkins, equippedSkins, maxLevel, isVip, checkedDays, items };
-    AsyncStorage.setItem('PETPOP_SAVE_V3', JSON.stringify(saveObj)).catch(() => {});
+    AsyncStorage.setItem('PETPOP_SAVE_V4', JSON.stringify(saveObj)).catch(() => {});
   }, [coins, unlockedPets, equippedPet, unlockedSkins, equippedSkins, maxLevel, isVip, checkedDays, items]);
 
-  // 修復版 Android 外放喇叭聲音與背景音樂系統
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -362,14 +353,11 @@ const isCellActive = (shape, r, c) => {
     };
   }, []);
 
-  // 點擊畫面時確保背景音樂已喚醒播放
   const ensureBgmPlaying = async () => {
     try {
       if (musicOn && bgmRef.current) {
         const status = await bgmRef.current.getStatusAsync();
-        if (status.isLoaded && !status.isPlaying) {
-          await bgmRef.current.playAsync();
-        }
+        if (status.isLoaded && !status.isPlaying) await bgmRef.current.playAsync();
       }
     } catch (e) {}
   };
@@ -403,7 +391,6 @@ const isCellActive = (shape, r, c) => {
         Animated.timing(shakeAnim, { toValue: 12, duration: 45, useNativeDriver: true }),
         Animated.timing(shakeAnim, { toValue: -12, duration: 45, useNativeDriver: true }),
         Animated.timing(shakeAnim, { toValue: 9, duration: 45, useNativeDriver: true }),
-        Animated.timing(shakeAnim, { toValue: -9, duration: 45, useNativeDriver: true }),
         Animated.timing(shakeAnim, { toValue: 0, duration: 45, useNativeDriver: true }),
       ]),
       Animated.sequence([
@@ -420,14 +407,7 @@ const isCellActive = (shape, r, c) => {
         const dist = dropMap[r][c];
         if (dist > 0) {
           dropAnims[r][c].setValue(-dist * CELL_SIZE);
-          anims.push(
-            Animated.spring(dropAnims[r][c], {
-              toValue: 0,
-              friction: 6,
-              tension: 65,
-              useNativeDriver: true,
-            })
-          );
+          anims.push(Animated.spring(dropAnims[r][c], { toValue: 0, friction: 6, tension: 65, useNativeDriver: true }));
         }
       }
     }
@@ -440,7 +420,6 @@ const isCellActive = (shape, r, c) => {
     return { type: a.id, emoji: a.emoji, special: null, hp: 0, isChameleon: false };
   };
 
-  // 若無任何可消除的三連組合，自動重新洗牌
   const ensurePlayableBoard = (g, cfg, notify = false) => {
     let cur = g.map(row => row.map(c => (c ? { ...c } : null)));
     let tries = 0;
@@ -461,7 +440,7 @@ const isCellActive = (shape, r, c) => {
     }
     return cur;
   };
-      const startLevel = (lvl) => {
+  const startLevel = (lvl) => {
     ensureBgmPlaying();
     const cfg = getLevelConfig(lvl);
     let grid = Array.from({ length: BOARD_SIZE }, (_, r) =>
@@ -602,7 +581,6 @@ const isCellActive = (shape, r, c) => {
     triggerDropAnim(dropMap);
     return { next, newlyRescued };
   };
-
   const resolveBoard = (startGrid, lvl, curMoves, curCol, curCham, curBossHp, hasDouble) => {
     const cfg = getLevelConfig(lvl);
     let g = startGrid.map(row => row.map(cell => (cell ? { ...cell } : null)));
@@ -627,7 +605,7 @@ const isCellActive = (shape, r, c) => {
       playSfx('pop');
       if (remBossHp > 0) remBossHp = Math.max(0, remBossHp - 1);
       const hitObs = new Set();
-      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const dirs = [{ dr: 1, dc: 0 }, { dr: -1, dc: 0 }, { dr: 0, dc: 1 }, { dr: 0, dc: -1 }];
 
       for (let r = 0; r < BOARD_SIZE; r++) {
         for (let c = 0; c < BOARD_SIZE; c++) {
@@ -650,8 +628,8 @@ const isCellActive = (shape, r, c) => {
               }
             }
             g[r][c] = null;
-            dirs.forEach(([dr, dc]) => {
-              const nr = r + dr, nc = c + dc;
+            dirs.forEach(d => {
+              const nr = r + d.dr, nc = c + d.dc;
               if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && g[nr][nc] && g[nr][nc].type === 'obstacle') {
                 hitObs.add(`${nr},${nc}`);
               }
@@ -661,7 +639,8 @@ const isCellActive = (shape, r, c) => {
       }
 
       hitObs.forEach(key => {
-        const [or, oc] = key.split(',').map(Number);
+        const parts = key.split(',');
+        const or = Number(parts[0]), oc = Number(parts[1]);
         const ob = g[or][oc];
         if (ob && ob.type === 'obstacle') {
           if (ob.hp === 3) playSfx('iron');
@@ -675,7 +654,7 @@ const isCellActive = (shape, r, c) => {
       const grav = applyGravityAndRefill(g, cfg, totalRescued);
       g = grav.next;
       totalRescued += grav.newlyRescued;
-      setBoard([...g]);
+      setBoard(g.slice());
       setCollectedCount(totalCollected);
       setChameleonsRescued(totalRescued);
       setBossHp(remBossHp);
@@ -735,7 +714,76 @@ const isCellActive = (shape, r, c) => {
       setMovesLeft(nm);
       setBoard(next);
       setSelectedCell(null);
-      const triggerPetSkill = () => {
+      resolveBoard(next, curLevel, nm, collectedCount, chameleonsRescued, bossHp, doubleCoinBuff);
+    } else {
+      Vibration.vibrate(35);
+      setSelectedCell(null);
+    }
+  };
+
+  const handleCellPress = (r, c) => {
+    ensureBgmPlaying();
+    const cell = board[r][c];
+    if (!cell) return;
+    const cfg = getLevelConfig(curLevel);
+
+    if (activeTool) {
+      const next = board.map(row => row.map(x => (x ? { ...x } : null)));
+      let nextBoss = bossHp;
+      if (activeTool === 'hammer' && items.hammer > 0) {
+        if (cell.type === 'obstacle') playSfx(cell.hp === 3 ? 'iron' : cell.hp === 2 ? 'stone' : 'wood');
+        else playSfx('pop');
+        next[r][c] = null;
+        nextBoss = Math.max(0, nextBoss - 2);
+        setItems(p => ({ ...p, hammer: p.hammer - 1 }));
+      } else if (activeTool === 'bomb' && items.bomb > 0) {
+        triggerBombVisual(r, c);
+        nextBoss = Math.max(0, nextBoss - 4);
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && next[nr][nc] && !next[nr][nc].isChameleon) {
+              next[nr][nc] = null;
+            }
+          }
+        }
+        setItems(p => ({ ...p, bomb: p.bomb - 1 }));
+      } else if (activeTool === 'rainbow' && items.rainbow > 0 && cell.type !== 'obstacle' && !cell.isChameleon) {
+        triggerBombVisual(r, c);
+        nextBoss = Math.max(0, nextBoss - 5);
+        const t = cell.type;
+        next.forEach((row, rr) => row.forEach((x, cc) => { if (x && x.type === t) next[rr][cc] = null; }));
+        setItems(p => ({ ...p, rainbow: p.rainbow - 1 }));
+      }
+      setActiveTool(null);
+      setBossHp(nextBoss);
+      const grav = applyGravityAndRefill(next, cfg, chameleonsRescued);
+      setBoard(grav.next);
+      resolveBoard(grav.next, curLevel, movesLeft, collectedCount, chameleonsRescued + grav.newlyRescued, nextBoss, doubleCoinBuff);
+      return;
+    }
+
+    if (!selectedCell) {
+      setSelectedCell({ r, c });
+    } else {
+      const dr = Math.abs(selectedCell.r - r);
+      const dc = Math.abs(selectedCell.c - c);
+      if (dr + dc === 1) attemptSwap(selectedCell.r, selectedCell.c, r, c);
+      else setSelectedCell({ r, c });
+    }
+  };
+
+  stateRef.current = { attemptSwap, activeTool };
+
+  const createCellPan = (r, c) =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gs) => !stateRef.current.activeTool && (Math.abs(gs.dx) > 14 || Math.abs(gs.dy) > 14),
+      onPanResponderRelease: (_, gs) => {
+        if (Math.abs(gs.dx) > Math.abs(gs.dy)) stateRef.current.attemptSwap(r, c, r, c + (gs.dx > 0 ? 1 : -1));
+        else stateRef.current.attemptSwap(r, c, r + (gs.dy > 0 ? 1 : -1), c);
+      },
+    });
+  const triggerPetSkill = () => {
     if (skillUsed) return;
     const cfg = getLevelConfig(curLevel);
     const next = board.map(row => row.map(x => (x ? { ...x } : null)));
@@ -752,8 +800,7 @@ const isCellActive = (shape, r, c) => {
         }
       }
     } else if (equippedPet === 'cat') {
-      const row = 3;
-      for (let c = 0; c < BOARD_SIZE; c++) if (next[row][c] && !next[row][c].isChameleon) next[row][c] = null;
+      for (let c = 0; c < BOARD_SIZE; c++) if (next[3][c] && !next[3][c].isChameleon) next[3][c] = null;
     } else if (equippedPet === 'rabbit') {
       if (next[2][2] && !next[2][2].isChameleon) next[2][2].special = 'bomb';
       if (next[4][4] && !next[4][4].isChameleon) next[4][4].special = 'bomb';
@@ -790,9 +837,10 @@ const isCellActive = (shape, r, c) => {
       next.forEach((row, r) => row.forEach((x, c) => {
         if (x && (x.type === 'cat' || x.type === 'frog')) next[r][c] = null;
       }));
-      if (next[3][3] && !next[3][3].isChameleon) next[3][3].special = 'rainbow';
+      if (next[3][3]) next[3][3].special = 'rainbow';
     } else if (equippedPet === 'dragon') {
-      [2, 4].forEach(idx => {
+      const lines = new Array(2, 4);
+      lines.forEach(idx => {
         for (let i = 0; i < BOARD_SIZE; i++) {
           if (next[idx][i] && !next[idx][i].isChameleon) next[idx][i] = null;
           if (next[i][idx] && !next[i][idx].isChameleon) next[i][idx] = null;
@@ -828,23 +876,13 @@ const isCellActive = (shape, r, c) => {
 
   const curPetObj = PETS.find(p => p.id === equippedPet) || PETS[0];
   const curSkinObj = curPetObj.skins.find(s => s.id === equippedSkins[equippedPet]);
-  const floatShift = Animated.multiply(floatAnim, 28);
-  const floatShiftRev = Animated.multiply(floatAnim, -28);
+  const floatShift = Animated.multiply(floatAnim, 26);
+  const floatShiftRev = Animated.multiply(floatAnim, -26);
+
   const renderPetAvatar = (petObj, skinObj, size = 44) => (
-    <View style={[
-      styles.avatarCircle,
-      {
-        width: size, height: size, borderRadius: size / 2,
-        borderColor: skinObj ? skinObj.border : '#FF8A65',
-        backgroundColor: skinObj ? skinObj.bg : '#FFF3E0',
-      }
-    ]}>
+    <View style={[styles.avatarCircle, { width: size, height: size, borderRadius: size / 2, borderColor: skinObj ? skinObj.border : '#FF8A65', backgroundColor: skinObj ? skinObj.bg : '#FFF3E0' }]}>
       <Text style={{ fontSize: size * 0.56 }}>{petObj.emoji}</Text>
-      {skinObj && (
-        <View style={styles.skinBadge}>
-          <Text style={{ fontSize: size * 0.28 }}>{skinObj.badge}</Text>
-        </View>
-      )}
+      {skinObj && <View style={styles.skinBadge}><Text style={{ fontSize: size * 0.28 }}>{skinObj.badge}</Text></View>}
     </View>
   );
 
@@ -887,18 +925,12 @@ const isCellActive = (shape, r, c) => {
 
             return (
               <View key={lvl} style={[styles.mapRow, { backgroundColor: zoneBg }]}>
-                <Animated.Text style={[styles.zoneDecoText, { transform: [{ translateX: idx % 2 === 0 ? floatShift : floatShiftRev }] }]}>
-                  {zoneDeco}
-                </Animated.Text>
+                <Animated.Text style={[styles.zoneDecoText, { transform: [{ translateX: idx % 2 === 0 ? floatShift : floatShiftRev }] }]}>{zoneDeco}</Animated.Text>
                 {idx > 0 && <Text style={[styles.pathFootprints, isStar && { color: '#FFF59D' }]}>{isStar ? '✨  ✨' : '🐾  🐾'}</Text>}
                 <TouchableOpacity
                   disabled={!unlocked}
                   onPress={() => startLevel(lvl)}
-                  style={[
-                    styles.levelNode,
-                    { transform: [{ translateX: offset }] },
-                    cfg.boss ? styles.nodeBoss : isCurrent ? styles.nodeCurrent : unlocked ? styles.nodeCleared : styles.nodeLocked
-                  ]}
+                  style={[styles.levelNode, { transform: [{ translateX: offset }] }, cfg.boss ? styles.nodeBoss : isCurrent ? styles.nodeCurrent : unlocked ? styles.nodeCleared : styles.nodeLocked]}
                 >
                   <Text style={styles.nodeNum}>{unlocked ? (cfg.boss ? cfg.boss.emoji : lvl) : '🔒'}</Text>
                   <Text style={styles.nodeTag}>{cfg.title}</Text>
@@ -908,7 +940,8 @@ const isCellActive = (shape, r, c) => {
           })}
         </ScrollView>
       )}
-{tab === 'game' && (() => {
+
+      {tab === 'game' && (() => {
         const cfg = getLevelConfig(curLevel);
         let obsCount = 0;
         board.forEach(r => r.forEach(c => { if (c && c.type === 'obstacle') obsCount++; }));
@@ -926,167 +959,13 @@ const isCellActive = (shape, r, c) => {
                 <Text style={styles.bossEmoji}>{cfg.boss.emoji}</Text>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.bossName}>{cfg.boss.name}（HP: {bossHp}/{cfg.boss.maxHp}）</Text>
-                  <View style={styles.hpTrack}>
-                    <View style={[styles.hpFill, { width: `${Math.max(0, (bossHp / cfg.boss.maxHp) * 100)}%` }]} />
-                  </View>
+                  <View style={styles.hpTrack}><View style={[styles.hpFill, { width: `${Math.max(0, (bossHp / cfg.boss.maxHp) * 100)}%` }]} /></View>
                 </View>
               </View>
             )}
 
             <View style={styles.missionBar}>
-              <View style={styles.missionItem}>
-                <Text style={styles.missionLabel}>步數</Text>
-                <Text style={styles.missionVal}>{movesLeft}</Text>
-              </View>
-              <View style={styles.missionItem}>
-                <Text style={styles.missionLabel}>障礙</Text>
-                <Text style={styles.missionVal}>🧱 {obsCount}</Text>
-              </View>
-              {cfg.collect && (
-                <View style={styles.missionItem}>
-                  <Text style={styles.missionLabel}>收集</Text>
-                  <Text style={styles.missionVal}>{cfg.collect.emoji} {collectedCount}/{cfg.collect.count}</Text>
-                </View>
-              )}
-              {cfg.chameleons > 0 && (
-                <View style={styles.missionItem}>
-                  <Text style={styles.missionLabel}>護送</Text>
-                  <Text style={styles.missionVal}>🦎 {chameleonsRescued}/{cfg.chameleons}</Text>
-                </View>
-              )}
-              <TouchableOpacity
-                disabled={skillUsed}
-                onPress={triggerPetSkill}
-                style={[styles.skillBtn, skillUsed && styles.skillBtnUsed]}
-              >
-                <Text style={styles.skillBtnText}>{skillUsed ? '已發動' : `⚡${curPetObj.skillName}`}</Text>
-              </TouchableOpacity>
-            </View>
-
-            {shuffleToast && (
-              <View style={styles.shuffleBanner}>
-                <Text style={styles.shuffleText}>🔄 無可消除組合，已自動重新洗牌！</Text>
-              </View>
-            )}
-
-            <Animated.View style={[styles.boardWrap, isStar && styles.boardWrapStar, { transform: [{ translateX: shakeAnim }] }]}>
-              {board.map((row, r) => (
-                <View key={r} style={styles.boardRow}>
-                  {row.map((cell, c) => {
-                    if (!cell) {
-                      return <View key={c} style={{ width: CELL_SIZE, height: CELL_SIZE, margin: 2 }} />;
-                    }
-                    const pan = createCellPan(r, c);
-                    const isSel = selectedCell && selectedCell.r === r && selectedCell.c === c;
-                    const isBottom = r === BOARD_SIZE - 1 || !isCellActive(cfg.shape, r + 1, c);
-
-                    return (
-                      <Animated.View
-                        key={c}
-                        {...pan.panHandlers}
-                        style={{ transform: [{ translateY: dropAnims[r][c] }] }}
-                      >
-                        <TouchableOpacity
-                          activeOpacity={0.8}
-                          onPress={() => handleCellPress(r, c)}
-                          style={[
-                            styles.cell,
-                            { width: CELL_SIZE, height: CELL_SIZE },
-                            isSel && styles.cellSelected,
-                            cell.type === 'obstacle' && (cell.hp === 3 ? styles.obsIron : cell.hp === 2 ? styles.obsStone : styles.obsWood),
-                            cell.isChameleon && styles.cellChameleon
-                          ]}
-                        >
-                          {cell.type === 'obstacle' ? (
-                            <Text style={styles.obsText}>{cell.hp === 3 ? '🛡️3' : cell.hp === 2 ? '🪨2' : '🪵1'}</Text>
-                          ) : (
-                            <Text style={{ fontSize: CELL_SIZE * 0.58 }}>
-                              {cell.special === 'bomb' ? '💣' : cell.special === 'rainbow' ? '🌈' : cell.emoji}
-                            </Text>
-                          )}
-                          {cfg.chameleons > 0 && isBottom && <Text style={styles.exitArrow}>⬇️</Text>}
-                        </TouchableOpacity>
-                      </Animated.View>
-                    );
-                  })}
-                </View>
-              ))}
-
-              {blastPos && (
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.blastOverlay,
-                    {
-                      top: blastPos.r * (CELL_SIZE + 4) - 20,
-                      left: blastPos.c * (CELL_SIZE + 4) - 20,
-                      transform: [{ scale: blastScale }],
-                    }
-                  ]}
-                >
-                  <Text style={{ fontSize: 68 }}>💥</Text>
-                </Animated.View>
-              )}
-            </Animated.View>
-
-            <Animated.Text style={[styles.gameDecoLine, { transform: [{ translateX: floatShiftRev }] }]}>{floatDecoBot}</Animated.Text>
-
-            <View style={styles.toolBar}>
-              <TouchableOpacity
-                style={[styles.toolBtn, activeTool === 'hammer' && styles.toolActive]}
-                onPress={() => setActiveTool(activeTool === 'hammer' ? null : 'hammer')}
-              >
-                <Text style={styles.toolEmoji}>🔨</Text>
-                <Text style={styles.toolCount}>小鎚 ({items.hammer})</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.toolBtn, activeTool === 'bomb' && styles.toolActive]}
-                onPress={() => setActiveTool(activeTool === 'bomb' ? null : 'bomb')}
-              >
-                <Text style={styles.toolEmoji}>💣</Text>
-                <Text style={styles.toolCount}>炸彈 ({items.bomb})</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.toolBtn, activeTool === 'rainbow' && styles.toolActive]}
-                onPress={() => setActiveTool(activeTool === 'rainbow' ? null : 'rainbow')}
-              >
-                <Text style={styles.toolEmoji}>🌈</Text>
-                <Text style={styles.toolCount}>彩虹球 ({items.rainbow})</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.exitBtn} onPress={() => setTab('map')}>
-                <Text style={styles.exitBtnText}>返回地圖</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        );
-      })()}
-
-      {tab === 'checkin' && (
-        <ScrollView style={styles.pageScroll}>
-          <Text style={styles.sectionTitle}>📅 每日七天登入獎勵</Text>
-          {[1, 2, 3, 4, 5, 6, 7].map(day => {
-            const done = checkedDays.includes(day);
-            const reward = day * 100;
-            return (
-              <View key={day} style={styles.cardRow}>
-                <Text style={styles.cardTitle}>第 {day} 天簽到 — 🪙 {reward} 金幣</Text>
-                <TouchableOpacity
-                  disabled={done}
-                  style={[styles.greenBtn, done && { backgroundColor: '#BDBDBD' }]}
-                  onPress={() => {
-                    setCheckedDays
-                      ([...checkedDays, day]);
-                    setCoins(c => c + reward);
-                    playSfx('win');
-                  }}
-                >
-                  <Text style={styles.btnWhiteText}>{done ? '已領取' : '領取'}</Text>
-                </TouchableOpacity>
-              </View>
-            );
-          })}
-        </ScrollView>
-      )}
+              <View style={styles.missionItem}><Text style={styles.missionLabel}>步數</Text><Text style={styles.missionVal}>{movesLeft}</Text></View>
 {tab === 'shop' && (
         <ScrollView style={styles.pageScroll} contentContainerStyle={{ paddingBottom: 40 }}>
           <Text style={styles.sectionTitle}>🪙 金幣充值中心（港幣 HK$）</Text>
@@ -1099,20 +978,10 @@ const isCellActive = (shape, r, c) => {
                 <TouchableOpacity
                   style={styles.hkdBtn}
                   onPress={() => {
-                    Alert.alert(
-                      '確認儲值',
-                      `是否花費 HK$ ${pk.hkd}.00 購買 ${pk.total} 金幣？`,
-                      [
-                        { text: '取消', style: 'cancel' },
-                        {
-                          text: '確認購買',
-                          onPress: () => {
-                            setCoins(c => c + pk.total);
-                            playSfx('win');
-                          }
-                        }
-                      ]
-                    );
+                    Alert.alert('確認儲值', `是否花費 HK$ ${pk.hkd}.00 購買 ${pk.total} 金幣？`, [
+                      { text: '取消', style: 'cancel' },
+                      { text: '確認購買', onPress: () => { setCoins(c => c + pk.total); playSfx('win'); } }
+                    ]);
                   }}
                 >
                   <Text style={styles.btnWhiteText}>HK$ {pk.hkd}.00</Text>
@@ -1130,11 +999,7 @@ const isCellActive = (shape, r, c) => {
             <TouchableOpacity
               disabled={isVip}
               style={[styles.greenBtn, isVip && { backgroundColor: '#BDBDBD' }]}
-              onPress={() => {
-                setIsVip(true);
-                setCoins(c => c + 1500);
-                playSfx('win');
-              }}
+              onPress={() => { setIsVip(true); setCoins(c => c + 1500); playSfx('win'); }}
             >
               <Text style={styles.btnWhiteText}>{isVip ? '已開通' : 'HK$ 68 開通'}</Text>
             </TouchableOpacity>
@@ -1149,23 +1014,15 @@ const isCellActive = (shape, r, c) => {
 
             return (
               <View key={pet.id} style={styles.petCard}>
-                <TouchableOpacity
-                  style={styles.petCardTop}
-                  onPress={() => setExpandedPetId(expanded ? null : pet.id)}
-                >
+                <TouchableOpacity style={styles.petCardTop} onPress={() => setExpandedPetId(expanded ? null : pet.id)}>
                   {renderPetAvatar(pet, eqSkin, 52)}
                   <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={styles.cardTitle}>
-                      {pet.name} <Text style={styles.tierBadge}>[{pet.tier}]</Text>
-                    </Text>
+                    <Text style={styles.cardTitle}>{pet.name} <Text style={styles.tierBadge}>[{pet.tier}]</Text></Text>
                     <Text style={styles.skillLabel}>⚡ {pet.skillName}：{pet.skillDesc}</Text>
                     <Text style={styles.skinHint}>👗 點擊查看 {pet.skins.length} 款專屬皮膚 ▾</Text>
                   </View>
                   {owned ? (
-                    <TouchableOpacity
-                      style={[styles.greenBtn, isEq && { backgroundColor: '#FF8A65' }]}
-                      onPress={() => setEquippedPet(pet.id)}
-                    >
+                    <TouchableOpacity style={[styles.greenBtn, isEq && { backgroundColor: '#FF8A65' }]} onPress={() => setEquippedPet(pet.id)}>
                       <Text style={styles.btnWhiteText}>{isEq ? '出戰中' : '出戰'}</Text>
                     </TouchableOpacity>
                   ) : (
@@ -1186,10 +1043,7 @@ const isCellActive = (shape, r, c) => {
 
                 {expanded && (
                   <View style={styles.skinBox}>
-                    <TouchableOpacity
-                      style={styles.skinRow}
-                      onPress={() => setEquippedSkins({ ...equippedSkins, [pet.id]: null })}
-                    >
+                    <TouchableOpacity style={styles.skinRow} onPress={() => setEquippedSkins({ ...equippedSkins, [pet.id]: null })}>
                       <Text style={styles.skinTitle}>✨ 經典原版造型</Text>
                       <Text style={styles.skinStatus}>{!equippedSkins[pet.id] ? '✅ 穿戴中' : '點擊切換'}</Text>
                     </TouchableOpacity>
@@ -1203,10 +1057,7 @@ const isCellActive = (shape, r, c) => {
                             <Text style={styles.cardSub}>{sk.desc}</Text>
                           </View>
                           {skinOwned ? (
-                            <TouchableOpacity
-                              style={[styles.greenBtn, skinEq && { backgroundColor: '#8E24AA' }]}
-                              onPress={() => setEquippedSkins({ ...equippedSkins, [pet.id]: sk.id })}
-                            >
+                            <TouchableOpacity style={[styles.greenBtn, skinEq && { backgroundColor: '#8E24AA' }]} onPress={() => setEquippedSkins({ ...equippedSkins, [pet.id]: sk.id })}>
                               <Text style={styles.btnWhiteText}>{skinEq ? '穿戴中' : '換裝'}</Text>
                             </TouchableOpacity>
                           ) : (
@@ -1258,20 +1109,28 @@ const isCellActive = (shape, r, c) => {
           </View>
         </View>
       )}
-{tab !== 'game' && (
+        {tab !== 'game' && (
         <View style={styles.bottomNav}>
-          {[
-            { k: 'map', icon: '🎮', label: '關卡' },
-            { k: 'checkin', icon: '📅', label: '簽到' },
-            { k: 'shop', icon: '🛒', label: '商店' },
-            { k: 'profile', icon: '👤', label: '個人' },
-            { k: 'support', icon: '✉️', label: '客服' },
-          ].map(n => (
-            <TouchableOpacity key={n.k} style={styles.navItem} onPress={() => setTab(n.k)}>
-              <Text style={{ fontSize: 22 }}>{n.icon}</Text>
-              <Text style={[styles.navText, tab === n.k && styles.navTextActive]}>{n.label}</Text>
-            </TouchableOpacity>
-          ))}
+          <TouchableOpacity style={styles.navItem} onPress={() => setTab('map')}>
+            <Text style={{ fontSize: 22 }}>🎮</Text>
+            <Text style={[styles.navText, tab === 'map' && styles.navTextActive]}>關卡</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.navItem} onPress={() => setTab('checkin')}>
+            <Text style={{ fontSize: 22 }}>📅</Text>
+            <Text style={[styles.navText, tab === 'checkin' && styles.navTextActive]}>簽到</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.navItem} onPress={() => setTab('shop')}>
+            <Text style={{ fontSize: 22 }}>🛒</Text>
+            <Text style={[styles.navText, tab === 'shop' && styles.navTextActive]}>商店</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.navItem} onPress={() => setTab('profile')}>
+            <Text style={{ fontSize: 22 }}>👤</Text>
+            <Text style={[styles.navText, tab === 'profile' && styles.navTextActive]}>個人</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.navItem} onPress={() => setTab('support')}>
+            <Text style={{ fontSize: 22 }}>✉️</Text>
+            <Text style={[styles.navText, tab === 'support' && styles.navTextActive]}>客服</Text>
+          </TouchableOpacity>
         </View>
       )}
 
