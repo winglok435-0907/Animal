@@ -29,13 +29,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y imagemagick
 
-      - name: Create Expo Project, Audio & Process Icons
+      - name: Create Expo Project, 7 Audio SFX & Process Icons
         run: |
           npx create-expo-app@latest temp-app --template blank@sdk-52 --yes
           cp App.js temp-app/App.js
           mkdir -p temp-app/assets
 
-          python3 -c 'import wave,struct,math; make=lambda f,ns,t=0.22,v=0.25:(lambda w:(w.setnchannels(1),w.setsampwidth(2),w.setframerate(22050),[w.writeframes(struct.pack("<h",max(-32767,min(32767,int(32767*v*math.exp(-3.5*i/max(1,int(22050*d*t)))*math.sin(2*math.pi*fq*i/22050)) if fq>0 else 0)))) for fq,d in ns for i in range(int(22050*d*t))],w.close()))(wave.open(f,"w")); make("temp-app/assets/bgm.wav",[(523,1),(659,1),(784,1),(1046,1.5),(784,1),(659,1),(587,1),(698,1),(880,1),(1174,1.5),(880,1),(698,1),(523,1),(659,1),(784,1),(987,1.5),(784,1),(659,1),(587,1),(523,2),(0,1)],0.28,0.18); make("temp-app/assets/pop.wav",[(587,0.3),(880,0.5)],0.18,0.45); make("temp-app/assets/boom.wav",[(180,0.4),(120,0.6),(80,0.8)],0.22,0.55)'
+          python3 -c 'import wave,struct,math; make=lambda f,ns,t=0.22,v=0.75,dec=3.0:(lambda w:(w.setnchannels(1),w.setsampwidth(2),w.setframerate(22050),[w.writeframes(struct.pack("<h",max(-32767,min(32767,int(32767*v*math.exp(-dec*i/max(1,int(22050*d*t)))*(0.7*math.sin(2*math.pi*fq*i/22050)+0.3*math.sin(4*math.pi*fq*i/22050))) if fq>0 else 0)))) for fq,d in ns for i in range(int(22050*d*t))],w.close()))(wave.open(f,"w")); make("temp-app/assets/bgm.wav",[(523,1),(659,1),(784,1),(1046,1.5),(784,1),(659,1),(587,1),(698,1),(880,1),(1174,1.5),(880,1),(698,1),(523,1),(659,1),(784,1),(987,1.5),(784,1),(659,1),(587,1),(523,2),(0,0.8)],0.28,0.55,2.2); make("temp-app/assets/pop.wav",[(587,0.25),(880,0.35),(1174,0.4)],0.14,0.85,4.0); make("temp-app/assets/boom.wav",[(160,0.35),(110,0.5),(75,0.7),(55,0.8)],0.22,0.95,2.5); make("temp-app/assets/wood.wav",[(320,0.2),(210,0.3)],0.12,0.9,8.0); make("temp-app/assets/stone.wav",[(190,0.25),(130,0.4)],0.15,0.9,6.0); make("temp-app/assets/iron.wav",[(1320,0.3),(1760,0.5),(1560,0.6)],0.16,0.85,3.5); make("temp-app/assets/win.wav",[(523,0.4),(659,0.4),(784,0.4),(1046,1.2)],0.22,0.85,2.0)'
 
           if [ -f "icon.png" ]; then
             cp icon.png temp-app/assets/icon.png
@@ -48,8 +48,8 @@ jobs:
           fi
 
           cd temp-app
-          npx expo install expo-av expo-asset
-          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="碰碰消";j.expo.newArchEnabled=false;j.expo.slug="petpop-game";j.expo.version="1.0.4";j.expo.icon="./assets/icon.png";j.expo.android={package:"com.winglok.petpop",versionCode:4,adaptiveIcon:{foregroundImage:"./assets/adaptive-icon.png",backgroundColor:"#FF7A59"}};fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
+          npx expo install expo-av expo-asset @react-native-async-storage/async-storage
+          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="碰碰消";j.expo.newArchEnabled=false;j.expo.slug="petpop-game";j.expo.version="1.0.5";j.expo.icon="./assets/icon.png";j.expo.android={package:"com.winglok.petpop",versionCode:5,adaptiveIcon:{foregroundImage:"./assets/adaptive-icon.png",backgroundColor:"#FF7A59"}};fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
           npx expo prebuild --platform android --no-install
 
       - name: Generate Release Keystore
@@ -80,12 +80,12 @@ jobs:
       - name: Prepare Release Artifacts
         run: |
           mkdir -p release-output
-          cp temp-app/android/app/build/outputs/apk/release/app-release.apk ./release-output/PetPop-v4-test.apk
-          cp temp-app/android/app/build/outputs/bundle/release/app-release.aab ./release-output/PetPop-v4-release.aab
+          cp temp-app/android/app/build/outputs/apk/release/app-release.apk ./release-output/PetPop-v5-test.apk
+          cp temp-app/android/app/build/outputs/bundle/release/app-release.aab ./release-output/PetPop-v5-release.aab
           cp temp-app/android/app/petpop-release.keystore ./release-output/petpop-release.keystore
 
       - name: Upload Release AAB, Test APK & Keystore
         uses: actions/upload-artifact@v4
         with:
-          name: PetPop-GooglePlay-Release-v4
+          name: PetPop-GooglePlay-Release-v5
           path: release-output/
