@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet, Text, View, TouchableOpacity, ScrollView,
-  Animated, PanResponder, Vibration, Modal, Alert, SafeAreaView, Dimensions
+  Animated, PanResponder, Vibration, Modal, Alert, SafeAreaView, Dimensions, Easing
 } from 'react-native';
 import { Audio } from 'expo-av';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,7 +10,6 @@ const { width: SCREEN_W } = Dimensions.get('window');
 const BOARD_SIZE = 7;
 const CELL_SIZE = Math.floor((Math.min(SCREEN_W, 420) - 48) / BOARD_SIZE);
 
-// 14 種動物角色 + 25 款主題皮膚完整資料庫
 const PETS = [
   {
     id: 'dog', name: '旺財', emoji: '🐶', tier: '基礎', price: 300, starter: true,
@@ -46,7 +45,7 @@ const PETS = [
   },
   {
     id: 'fox', name: '阿狸', emoji: '🦊', tier: '進階', price: 880,
-    skillName: '靈狐變身', skillDesc: '將場上最多的一種動物全部同化為旺財',
+    skillName: '靈狐變身', skillDesc: '將場上部分動物同化為旺財觸發大連消',
     skins: [
       { id: 'fox_s1', name: '神社九尾巫女', badge: '⛩️', border: '#FF6F00', bg: '#FFF8E1', price: 680, desc: '鳥居巫女服＋金色狐火' },
       { id: 'fox_s2', name: '怪盜基德紳士', badge: '🎩', border: '#3949AB', bg: '#E8EAF6', price: 680, desc: '白色高禮帽＋鑽石單片鏡' },
@@ -102,14 +101,14 @@ const PETS = [
   },
   {
     id: 'unicorn', name: '獨角獸', emoji: '🦄', tier: '神寵', price: 5880, god: true,
-    skillName: '終極彩虹風暴', skillDesc: '召喚 3 顆彩虹球並立刻引爆其中 2 顆清空全場兩色動物',
+    skillName: '終極彩虹風暴', skillDesc: '召喚彩虹球並清空全場兩色動物',
     skins: [
       { id: 'unicorn_s1', name: '星穹天馬・創世神諭', badge: '🌌', border: '#AA00FF', bg: '#F3E5F5', price: 2880, desc: '七彩極光聖杯＋星系流光框' },
     ]
   },
   {
     id: 'dragon', name: '小青龍', emoji: '🐉', tier: '神寵', price: 5880, god: true,
-    skillName: '真龍滅世', skillDesc: '龍息同時轟碎雙橫排＋雙直列（「井」字全清含障礙）',
+    skillName: '真龍滅世', skillDesc: '龍息同時轟碎雙橫排＋雙直列（「井」字全清）',
     skins: [
       { id: 'dragon_s1', name: '紫金帝王・九天應龍', badge: '⚡', border: '#6200EA', bg: '#EDE7F6', price: 2880, desc: '帝王紫金龍紋＋九天雷電珠' },
     ]
@@ -132,7 +131,6 @@ const BASIC_ANIMALS = [
   { id: 'frog', emoji: '🐸' },
 ];
 
-// 港幣金幣充值檔位
 const COIN_PACKS = [
   { id: 'coins_28', hkd: 28, base: 300, bonus: 0, total: 300, tag: '入門體驗' },
   { id: 'coins_48', hkd: 48, base: 520, bonus: 80, total: 600, tag: '加贈 15%' },
@@ -141,47 +139,86 @@ const COIN_PACKS = [
   { id: 'coins_532', hkd: 532, base: 6200, bonus: 1800, total: 8000, tag: '👑 至尊神寵包', best: true },
 ];
 
-// 多樣化異形棋盤與關卡設計（含障礙、收集指定動物、護送變色龍跌落）
+const MINI_BOSSES = [
+  { name: '暗夜蝙蝠王', emoji: '🦇' },
+  { name: '星雲章魚怪', emoji: '🐙' },
+  { name: '幻影幽靈王', emoji: '👻' },
+  { name: '隕石巨蠍怪', emoji: '🦂' },
+];
+
 const LEVELS = [
   {
-    level: 1, title: '綠野初遇', theme: 'forest', moves: 20,
+    level: 1, title: '綠野初遇', theme: 'forest', moves: 22, animalCount: 3,
     shape: 'full', obstacles: [{ r: 3, c: 2, hp: 1 }, { r: 3, c: 3, hp: 1 }, { r: 3, c: 4, hp: 1 }],
-    collect: null, chameleons: 0, reward: 120
+    collect: null, chameleons: 0, boss: null, reward: 120
   },
   {
-    level: 2, title: '十字聖殿', theme: 'forest', moves: 22,
-    shape: 'cross', obstacles: [{ r: 2, c: 3, hp: 1 }, { r: 4, c: 3, hp: 1 }, { r: 3, c: 2, hp: 2 }, { r: 3, c: 4, hp: 2 }],
-    collect: { id: 'cat', emoji: '🐱', name: '咪咪', count: 20 }, chameleons: 0, reward: 150
+    level: 2, title: '十字聖殿', theme: 'forest', moves: 24, animalCount: 3,
+    shape: 'cross', obstacles: [{ r: 2, c: 3, hp: 1 }, { r: 4, c: 3, hp: 1 }, { r: 3, c: 2, hp: 1 }, { r: 3, c: 4, hp: 1 }],
+    collect: { id: 'cat', emoji: '🐱', name: '咪咪', count: 18 }, chameleons: 0, boss: null, reward: 150
   },
   {
-    level: 3, title: '變色龍峽谷', theme: 'forest', moves: 25,
+    level: 3, title: '變色龍峽谷', theme: 'forest', moves: 26, animalCount: 4,
     shape: 'hourglass', obstacles: [{ r: 4, c: 2, hp: 1 }, { r: 4, c: 3, hp: 2 }, { r: 4, c: 4, hp: 1 }],
-    collect: null, chameleons: 4, reward: 180
+    collect: null, chameleons: 4, boss: null, reward: 180
   },
   {
-    level: 4, title: '回字迷宮', theme: 'beach', moves: 26,
-    shape: 'hollow', obstacles: [{ r: 1, c: 3, hp: 2 }, { r: 5, c: 3, hp: 2 }, { r: 3, c: 1, hp: 3 }, { r: 3, c: 5, hp: 3 }],
-    collect: { id: 'dog', emoji: '🐶', name: '旺財', count: 24 }, chameleons: 0, reward: 220
+    level: 4, title: '回字迷宮', theme: 'beach', moves: 26, animalCount: 4,
+    shape: 'hollow', obstacles: [{ r: 1, c: 3, hp: 2 }, { r: 5, c: 3, hp: 2 }, { r: 3, c: 1, hp: 2 }, { r: 3, c: 5, hp: 2 }],
+    collect: { id: 'dog', emoji: '🐶', name: '旺財', count: 22 }, chameleons: 0, boss: null, reward: 220
   },
   {
-    level: 5, title: '愛心海灣', theme: 'beach', moves: 28,
+    level: 5, title: '愛心海灣', theme: 'beach', moves: 28, animalCount: 5,
     shape: 'diamond', obstacles: [{ r: 3, c: 3, hp: 3 }, { r: 2, c: 3, hp: 2 }, { r: 4, c: 3, hp: 2 }],
-    collect: { id: 'rabbit', emoji: '🐰', name: '雪球', count: 18 }, chameleons: 2, reward: 260
+    collect: { id: 'rabbit', emoji: '🐰', name: '雪球', count: 20 }, chameleons: 2, boss: null, reward: 260
   },
 ];
 
 const getLevelConfig = (lvl) => {
+  if (lvl % 50 === 0) {
+    return {
+      level: lvl,
+      title: `👑 星界大魔王`,
+      theme: 'starlight_mega',
+      moves: 35,
+      animalCount: 5,
+      shape: 'diamond',
+      obstacles: [{ r: 2, c: 3, hp: 3 }, { r: 4, c: 3, hp: 3 }, { r: 3, c: 2, hp: 3 }, { r: 3, c: 4, hp: 3 }],
+      collect: null,
+      chameleons: 0,
+      boss: { name: '混沌星界魔王', emoji: '👹', maxHp: 35, isMega: true },
+      reward: 2000 + lvl * 20,
+    };
+  }
+  if (lvl % 10 === 0) {
+    const mb = MINI_BOSSES[(lvl / 10 - 1) % MINI_BOSSES.length];
+    return {
+      level: lvl,
+      title: `🌌 星光小Boss`,
+      theme: 'starlight',
+      moves: 28,
+      animalCount: 4,
+      shape: 'cross',
+      obstacles: [{ r: 3, c: 2, hp: 2 }, { r: 3, c: 4, hp: 2 }],
+      collect: null,
+      chameleons: 0,
+      boss: { name: mb.name, emoji: mb.emoji, maxHp: 15, isMega: false },
+      reward: 500 + lvl * 15,
+    };
+  }
   if (lvl <= LEVELS.length) return LEVELS[lvl - 1];
   const shapes = ['full', 'cross', 'hourglass', 'hollow', 'diamond'];
   const themes = ['forest', 'beach', 'snow'];
   const shape = shapes[(lvl - 1) % shapes.length];
   const theme = themes[Math.floor((lvl - 1) / 3) % themes.length];
-  const targetPet = BASIC_ANIMALS[lvl % BASIC_ANIMALS.length];
+  const animalCount = lvl <= 4 ? 4 : lvl <= 7 ? 5 : 6;
+  const targetPet = BASIC_ANIMALS[lvl % animalCount];
   return {
     level: lvl,
     title: `奇幻第 ${lvl} 關`,
     theme,
-    moves: 24 + (lvl % 5),
+    moves: 25 + (lvl % 5),
+    animalCount,
     shape,
     obstacles: [
       { r: 2, c: 2, hp: 1 }, { r: 2, c: 4, hp: 1 },
@@ -189,6 +226,7 @@ const getLevelConfig = (lvl) => {
     ],
     collect: { id: targetPet.id, emoji: targetPet.emoji, name: '萌寵', count: 18 + (lvl % 8) },
     chameleons: lvl % 2 === 1 ? 3 : 0,
+    boss: null,
     reward: 150 + lvl * 15,
   };
 };
@@ -197,17 +235,8 @@ const isCellActive = (shape, r, c) => {
   if (shape === 'cross') {
     if ((r < 2 || r > 4) && (c < 2 || c > 4)) return false;
   } else if (shape === 'hourglass') {
-    if ((r === 2 || r === 4) && (c === 0 || c === 6)) return false;
-    if (r === 3 && (c <= 1 || c >= 5)) return false;
-  } else if (shape === 'hollow') {
-    if (r >= 2 && r <= 4 && c >= 2 && c <= 4) return false;
-  } else if (shape === 'diamond') {
-    if (Math.abs(r - 3) + Math.abs(c - 3) > 4) return false;
-  }
-  return true;
-};
-export default function App() {
-  const [tab, setTab] = useState('map'); // map | game | checkin | shop | profile | support
+    export default function App() {
+  const [tab, setTab] = useState('map');
   const [coins, setCoins] = useState(500);
   const [unlockedPets, setUnlockedPets] = useState([]);
   const [equippedPet, setEquippedPet] = useState('dog');
@@ -219,12 +248,12 @@ export default function App() {
   const [items, setItems] = useState({ hammer: 3, bomb: 2, rainbow: 1 });
   const [starterModal, setStarterModal] = useState(false);
 
-  // 遊戲狀態
   const [curLevel, setCurLevel] = useState(1);
   const [board, setBoard] = useState([]);
   const [movesLeft, setMovesLeft] = useState(20);
   const [collectedCount, setCollectedCount] = useState(0);
   const [chameleonsRescued, setChameleonsRescued] = useState(0);
+  const [bossHp, setBossHp] = useState(0);
   const [skillUsed, setSkillUsed] = useState(false);
   const [doubleCoinBuff, setDoubleCoinBuff] = useState(false);
   const [activeTool, setActiveTool] = useState(null);
@@ -234,12 +263,13 @@ export default function App() {
   const [adPlaying, setAdPlaying] = useState(false);
   const [lastReward, setLastReward] = useState(0);
   const [blastPos, setBlastPos] = useState(null);
+  const [shuffleToast, setShuffleToast] = useState(false);
   const [musicOn, setMusicOn] = useState(true);
   const [expandedPetId, setExpandedPetId] = useState(null);
 
-  // 動畫值
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const blastScale = useRef(new Animated.Value(0)).current;
+  const floatAnim = useRef(new Animated.Value(0)).current;
   const dropAnims = useRef(
     Array.from({ length: BOARD_SIZE }, () =>
       Array.from({ length: BOARD_SIZE }, () => new Animated.Value(0))
@@ -250,11 +280,21 @@ export default function App() {
   const soundsRef = useRef({});
   const stateRef = useRef({});
 
+  // 背景飄動循環動畫（雲朵、星光、花瓣）
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatAnim, { toValue: 1, duration: 3500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(floatAnim, { toValue: 0, duration: 3500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ])
+    ).start();
+  }, []);
+
   // 讀取本地存檔
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem('PETPOP_SAVE_V2');
+        const raw = await AsyncStorage.getItem('PETPOP_SAVE_V3');
         if (raw) {
           const d = JSON.parse(raw);
           if (d.coins !== undefined) setCoins(d.coins);
@@ -276,29 +316,30 @@ export default function App() {
     })();
   }, []);
 
-  // 自動儲存進度
   useEffect(() => {
     const saveObj = { coins, unlockedPets, equippedPet, unlockedSkins, equippedSkins, maxLevel, isVip, checkedDays, items };
-    AsyncStorage.setItem('PETPOP_SAVE_V2', JSON.stringify(saveObj)).catch(() => {});
+    AsyncStorage.setItem('PETPOP_SAVE_V3', JSON.stringify(saveObj)).catch(() => {});
   }, [coins, unlockedPets, equippedPet, unlockedSkins, equippedSkins, maxLevel, isVip, checkedDays, items]);
 
-  // 音效初始化與播放
+  // 修復版 Android 外放喇叭聲音與背景音樂系統
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
         await Audio.setAudioModeAsync({
+          allowsRecordingIOS: false,
           playsInSilentModeIOS: true,
           staysActiveInBackground: false,
-          shouldDuckAndroid: true,
+          shouldDuckAndroid: false,
+          playThroughEarpieceAndroid: false,
         });
         const { sound: bgm } = await Audio.Sound.createAsync(
           require('./assets/bgm.wav'),
-          { isLooping: true, volume: 0.65 }
+          { isLooping: true, volume: 0.75, shouldPlay: true }
         );
         if (mounted) {
           bgmRef.current = bgm;
-          if (musicOn) await bgm.playAsync();
+          await bgm.playAsync().catch(() => {});
         }
         const sFiles = {
           pop: require('./assets/pop.wav'),
@@ -321,6 +362,18 @@ export default function App() {
     };
   }, []);
 
+  // 點擊畫面時確保背景音樂已喚醒播放
+  const ensureBgmPlaying = async () => {
+    try {
+      if (musicOn && bgmRef.current) {
+        const status = await bgmRef.current.getStatusAsync();
+        if (status.isLoaded && !status.isPlaying) {
+          await bgmRef.current.playAsync();
+        }
+      }
+    } catch (e) {}
+  };
+
   const toggleMusic = async () => {
     const next = !musicOn;
     setMusicOn(next);
@@ -334,15 +387,12 @@ export default function App() {
 
   const playSfx = async (key) => {
     try {
+      await ensureBgmPlaying();
       const s = soundsRef.current[key];
-      if (s) {
-        await s.setPositionAsync(0);
-        await s.playAsync();
-      }
+      if (s) await s.replayAsync();
     } catch (e) {}
   };
 
-  // 大爆炸螢幕震動與火光特效
   const triggerBombVisual = (r, c) => {
     playSfx('boom');
     Vibration.vibrate([0, 80, 40, 140]);
@@ -363,7 +413,6 @@ export default function App() {
     ]).start(() => setBlastPos(null));
   };
 
-  // 動物由上往下跌落動畫
   const triggerDropAnim = (dropMap) => {
     const anims = [];
     for (let r = 0; r < BOARD_SIZE; r++) {
@@ -385,21 +434,43 @@ export default function App() {
     if (anims.length > 0) Animated.parallel(anims).start();
   };
 
-  const randomAnimal = () => {
-    const a = BASIC_ANIMALS[Math.floor(Math.random() * BASIC_ANIMALS.length)];
+  const randomAnimal = (count = 6) => {
+    const pool = BASIC_ANIMALS.slice(0, Math.max(3, Math.min(6, count)));
+    const a = pool[Math.floor(Math.random() * pool.length)];
     return { type: a.id, emoji: a.emoji, special: null, hp: 0, isChameleon: false };
   };
 
-  // 建立新關卡棋盤
-  const startLevel = (lvl) => {
+  // 若無任何可消除的三連組合，自動重新洗牌
+  const ensurePlayableBoard = (g, cfg, notify = false) => {
+    let cur = g.map(row => row.map(c => (c ? { ...c } : null)));
+    let tries = 0;
+    while (!hasAnyValidMove(cur) && tries < 25) {
+      tries++;
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          if (cur[r][c] && cur[r][c].type !== 'obstacle' && !cur[r][c].isChameleon && !cur[r][c].special) {
+            cur[r][c] = randomAnimal(cfg.animalCount);
+          }
+        }
+      }
+    }
+    if (tries > 0 && notify) {
+      setShuffleToast(true);
+      playSfx('win');
+      setTimeout(() => setShuffleToast(false), 1600);
+    }
+    return cur;
+  };
+      const startLevel = (lvl) => {
+    ensureBgmPlaying();
     const cfg = getLevelConfig(lvl);
-    const grid = Array.from({ length: BOARD_SIZE }, (_, r) =>
+    let grid = Array.from({ length: BOARD_SIZE }, (_, r) =>
       Array.from({ length: BOARD_SIZE }, (_, c) => {
         if (!isCellActive(cfg.shape, r, c)) return null;
-        return randomAnimal();
+        return randomAnimal(cfg.animalCount);
       })
     );
-    // 避免開局直接三連消
+
     for (let r = 0; r < BOARD_SIZE; r++) {
       for (let c = 0; c < BOARD_SIZE; c++) {
         if (!grid[r][c]) continue;
@@ -407,17 +478,17 @@ export default function App() {
           (c >= 2 && grid[r][c - 1] && grid[r][c - 2] && grid[r][c - 1].type === grid[r][c].type && grid[r][c - 2].type === grid[r][c].type) ||
           (r >= 2 && grid[r - 1][c] && grid[r - 2][c] && grid[r - 1][c].type === grid[r][c].type && grid[r - 2][c].type === grid[r][c].type)
         ) {
-          grid[r][c] = randomAnimal();
+          grid[r][c] = randomAnimal(cfg.animalCount);
         }
       }
     }
-    // 放置障礙物（木1/石2/鐵3）
+
     cfg.obstacles.forEach(ob => {
       if (grid[ob.r] && grid[ob.r][ob.c]) {
         grid[ob.r][ob.c] = { type: 'obstacle', emoji: '', special: null, hp: ob.hp, isChameleon: false };
       }
     });
-    // 若有護送變色龍任務，頂部放入最多 2 隻變色龍
+
     let spawned = 0;
     if (cfg.chameleons > 0) {
       for (let c = 1; c < BOARD_SIZE - 1 && spawned < Math.min(2, cfg.chameleons); c += 2) {
@@ -430,11 +501,15 @@ export default function App() {
         }
       }
     }
+
+    grid = ensurePlayableBoard(grid, cfg, false);
+
     setCurLevel(lvl);
     setBoard(grid);
     setMovesLeft(cfg.moves);
     setCollectedCount(0);
     setChameleonsRescued(0);
+    setBossHp(cfg.boss ? cfg.boss.maxHp : 0);
     setSkillUsed(false);
     setDoubleCoinBuff(false);
     setActiveTool(null);
@@ -444,7 +519,6 @@ export default function App() {
     setTab('game');
   };
 
-  // 檢查障礙物與匹配消除
   const findMatches = (g) => {
     const matched = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(false));
     let found = false;
@@ -469,20 +543,18 @@ export default function App() {
     return { matched, found };
   };
 
-  // 重力下落 + 變色龍底部救援 + 新動物補位
   const applyGravityAndRefill = (g, cfg, rescuedSoFar) => {
     const next = g.map(row => row.map(cell => (cell ? { ...cell } : null)));
     const dropMap = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
     let newlyRescued = 0;
 
-    // 檢查每一列最底部活動格是否有變色龍
     for (let c = 0; c < BOARD_SIZE; c++) {
       let bottomR = -1;
       for (let r = BOARD_SIZE - 1; r >= 0; r--) {
         if (isCellActive(cfg.shape, r, c)) {
           bottomR = r;
           break;
-          }
+        }
       }
       if (bottomR !== -1 && next[bottomR][c] && next[bottomR][c].isChameleon) {
         next[bottomR][c] = null;
@@ -521,7 +593,7 @@ export default function App() {
           next[r][c] = { type: 'chameleon', emoji: '🦎', special: null, hp: 0, isChameleon: true };
           currentChameleons++;
         } else {
-          next[r][c] = randomAnimal();
+          next[r][c] = randomAnimal(cfg.animalCount);
         }
         dropMap[r][c] = emptyCount;
       }
@@ -531,26 +603,29 @@ export default function App() {
     return { next, newlyRescued };
   };
 
-  const resolveBoard = (startGrid, lvl, curMoves, curCol, curCham, hasDouble) => {
+  const resolveBoard = (startGrid, lvl, curMoves, curCol, curCham, curBossHp, hasDouble) => {
     const cfg = getLevelConfig(lvl);
     let g = startGrid.map(row => row.map(cell => (cell ? { ...cell } : null)));
     let totalCollected = curCol;
     let totalRescued = curCham;
+    let remBossHp = curBossHp;
 
     const stepCascade = () => {
       const { matched, found } = findMatches(g);
       if (!found) {
         const grav = applyGravityAndRefill(g, cfg, totalRescued);
-        g = grav.next;
+        g = ensurePlayableBoard(grav.next, cfg, true);
         totalRescued += grav.newlyRescued;
         setBoard(g);
         setCollectedCount(totalCollected);
         setChameleonsRescued(totalRescued);
-        checkEndCondition(g, cfg, curMoves, totalCollected, totalRescued, hasDouble);
+        setBossHp(remBossHp);
+        checkEndCondition(g, cfg, curMoves, totalCollected, totalRescued, remBossHp, hasDouble);
         return;
       }
 
       playSfx('pop');
+      if (remBossHp > 0) remBossHp = Math.max(0, remBossHp - 1);
       const hitObs = new Set();
       const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -560,6 +635,7 @@ export default function App() {
             if (cfg.collect && g[r][c].type === cfg.collect.id) totalCollected++;
             if (g[r][c].special === 'bomb') {
               triggerBombVisual(r, c);
+              if (remBossHp > 0) remBossHp = Math.max(0, remBossHp - 3);
               for (let dr = -1; dr <= 1; dr++) {
                 for (let dc = -1; dc <= 1; dc++) {
                   const nr = r + dr, nc = c + dc;
@@ -602,19 +678,21 @@ export default function App() {
       setBoard([...g]);
       setCollectedCount(totalCollected);
       setChameleonsRescued(totalRescued);
+      setBossHp(remBossHp);
       setTimeout(stepCascade, 260);
     };
 
     setTimeout(stepCascade, 120);
   };
 
-  const checkEndCondition = (g, cfg, moves, col, cham, hasDouble) => {
+  const checkEndCondition = (g, cfg, moves, col, cham, remBoss, hasDouble) => {
     let obsLeft = 0;
     g.forEach(row => row.forEach(cell => { if (cell && cell.type === 'obstacle') obsLeft++; }));
     const colDone = !cfg.collect || col >= cfg.collect.count;
     const chamDone = cfg.chameleons === 0 || cham >= cfg.chameleons;
+    const bossDone = !cfg.boss || remBoss <= 0;
 
-    if (obsLeft === 0 && colDone && chamDone) {
+    if (obsLeft === 0 && colDone && chamDone && bossDone) {
       playSfx('win');
       const mult = (hasDouble ? 2 : 1) * (isVip ? 1.5 : 1);
       const earned = Math.round((cfg.reward + moves * 10) * mult);
@@ -626,7 +704,9 @@ export default function App() {
       setLoseModal(true);
     }
   };
+
   const attemptSwap = (r1, c1, r2, c2) => {
+    ensureBgmPlaying();
     if (r2 < 0 || r2 >= BOARD_SIZE || c2 < 0 || c2 >= BOARD_SIZE) return;
     const a = board[r1][c1], b = board[r2][c2];
     if (!a || !b || a.type === 'obstacle' || b.type === 'obstacle') return;
@@ -638,95 +718,31 @@ export default function App() {
     if (a.special === 'rainbow' || b.special === 'rainbow') {
       const targetType = a.special === 'rainbow' ? b.type : a.type;
       triggerBombVisual(r2, c2);
+      const nextBoss = Math.max(0, bossHp - 4);
       next.forEach((row, rr) => row.forEach((cell, cc) => {
         if (cell && (cell.type === targetType || cell.special === 'rainbow')) next[rr][cc] = null;
       }));
       const nm = movesLeft - 1;
       setMovesLeft(nm);
+      setBossHp(nextBoss);
       setBoard(next);
-      resolveBoard(next, curLevel, nm, collectedCount, chameleonsRescued, doubleCoinBuff);
+      resolveBoard(next, curLevel, nm, collectedCount, chameleonsRescued, nextBoss, doubleCoinBuff);
       return;
     }
 
-    const { found } = findMatches(next);
-    if (found) {
+    if (checkBoardHasMatch(next)) {
       const nm = movesLeft - 1;
       setMovesLeft(nm);
       setBoard(next);
       setSelectedCell(null);
-      resolveBoard(next, curLevel, nm, collectedCount, chameleonsRescued, doubleCoinBuff);
-    } else {
-      Vibration.vibrate(35);
-      setSelectedCell(null);
-    }
-  };
-
-  const handleCellPress = (r, c) => {
-    const cell = board[r][c];
-    if (!cell) return;
-    const cfg = getLevelConfig(curLevel);
-
-    if (activeTool) {
-      const next = board.map(row => row.map(x => (x ? { ...x } : null)));
-      if (activeTool === 'hammer' && items.hammer > 0) {
-        if (cell.type === 'obstacle') playSfx(cell.hp === 3 ? 'iron' : cell.hp === 2 ? 'stone' : 'wood');
-        else playSfx('pop');
-        next[r][c] = null;
-        setItems(p => ({ ...p, hammer: p.hammer - 1 }));
-      } else if (activeTool === 'bomb' && items.bomb > 0) {
-        triggerBombVisual(r, c);
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            const nr = r + dr, nc = c + dc;
-            if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && next[nr][nc] && !next[nr][nc].isChameleon) {
-              next[nr][nc] = null;
-            }
-          }
-        }
-        setItems(p => ({ ...p, bomb: p.bomb - 1 }));
-      } else if (activeTool === 'rainbow' && items.rainbow > 0 && cell.type !== 'obstacle' && !cell.isChameleon) {
-        triggerBombVisual(r, c);
-        const t = cell.type;
-        next.forEach((row, rr) => row.forEach((x, cc) => { if (x && x.type === t) next[rr][cc] = null; }));
-        setItems(p => ({ ...p, rainbow: p.rainbow - 1 }));
-      }
-      setActiveTool(null);
-      const grav = applyGravityAndRefill(next, cfg, chameleonsRescued);
-      setBoard(grav.next);
-      resolveBoard(grav.next, curLevel, movesLeft, collectedCount, chameleonsRescued + grav.newlyRescued, doubleCoinBuff);
-      return;
-    }
-
-    if (!selectedCell) {
-      setSelectedCell({ r, c });
-    } else {
-      const dr = Math.abs(selectedCell.r - r);
-      const dc = Math.abs(selectedCell.c - c);
-      if (dr + dc === 1) attemptSwap(selectedCell.r, selectedCell.c, r, c);
-      else setSelectedCell({ r, c });
-    }
-  };
-
-  stateRef.current = { attemptSwap, activeTool };
-
-  const createCellPan = (r, c) =>
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gs) => !stateRef.current.activeTool && (Math.abs(gs.dx) > 14 || Math.abs(gs.dy) > 14),
-      onPanResponderRelease: (_, gs) => {
-        if (Math.abs(gs.dx) > Math.abs(gs.dy)) {
-          stateRef.current.attemptSwap(r, c, r, c + (gs.dx > 0 ? 1 : -1));
-        } else {
-          stateRef.current.attemptSwap(r, c, r + (gs.dy > 0 ? 1 : -1), c);
-        }
-      },
-    });
-
-  const triggerPetSkill = () => {
+      const triggerPetSkill = () => {
     if (skillUsed) return;
     const cfg = getLevelConfig(curLevel);
     const next = board.map(row => row.map(x => (x ? { ...x } : null)));
     setSkillUsed(true);
     triggerBombVisual(3, 3);
+    const nextBoss = Math.max(0, bossHp - 4);
+    setBossHp(nextBoss);
 
     if (equippedPet === 'dog') {
       let smashed = 0;
@@ -762,7 +778,7 @@ export default function App() {
       setMovesLeft(m => m + 5);
     } else if (equippedPet === 'koala') {
       next.forEach((row, r) => row.forEach((x, c) => {
-        if (x && x.type !== 'obstacle' && !x.isChameleon) next[r][c] = randomAnimal();
+        if (x && x.type !== 'obstacle' && !x.isChameleon) next[r][c] = randomAnimal(cfg.animalCount);
       }));
       if (next[3][3]) next[3][3].special = 'rainbow';
     } else if (equippedPet === 'tiger') {
@@ -792,9 +808,11 @@ export default function App() {
     }
 
     const grav = applyGravityAndRefill(next, cfg, chameleonsRescued);
-    setBoard(grav.next);
-    resolveBoard(grav.next, curLevel, movesLeft, collectedCount, chameleonsRescued + grav.newlyRescued, doubleCoinBuff);
+    const playable = ensurePlayableBoard(grav.next, cfg, false);
+    setBoard(playable);
+    resolveBoard(playable, curLevel, movesLeft, collectedCount, chameleonsRescued + grav.newlyRescued, nextBoss, doubleCoinBuff);
   };
+
   const handleWatchAdNext = () => {
     setAdPlaying(true);
     setTimeout(() => {
@@ -810,7 +828,8 @@ export default function App() {
 
   const curPetObj = PETS.find(p => p.id === equippedPet) || PETS[0];
   const curSkinObj = curPetObj.skins.find(s => s.id === equippedSkins[equippedPet]);
-
+  const floatShift = Animated.multiply(floatAnim, 28);
+  const floatShiftRev = Animated.multiply(floatAnim, -28);
   const renderPetAvatar = (petObj, skinObj, size = 44) => (
     <View style={[
       styles.avatarCircle,
@@ -852,33 +871,36 @@ export default function App() {
       {tab === 'map' && (
         <ScrollView style={styles.mapBg} contentContainerStyle={{ paddingBottom: 40 }}>
           <View style={styles.skyBanner}>
-            <Text style={styles.cloudDeco}>☁️      🌤️      ☁️</Text>
+            <Animated.Text style={[styles.cloudDeco, { transform: [{ translateX: floatShift }] }]}>☁️      🌤️      ☁️</Animated.Text>
             <Text style={styles.mapHeaderTitle}>🗺️ 萌寵奇幻冒險地圖</Text>
-            <Text style={styles.mapHeaderSub}>異形棋盤 • 護送變色龍 • 收集萌寵</Text>
+            <Text style={styles.mapHeaderSub}>每10關星光小Boss • 每50關宇宙大魔王</Text>
           </View>
-          {Array.from({ length: Math.max(12, maxLevel + 3) }, (_, idx) => {
+          {Array.from({ length: Math.max(20, maxLevel + 4) }, (_, idx) => {
             const lvl = idx + 1;
             const cfg = getLevelConfig(lvl);
             const unlocked = lvl <= maxLevel;
             const isCurrent = lvl === maxLevel;
+            const isStar = cfg.theme === 'starlight' || cfg.theme === 'starlight_mega';
             const offset = Math.sin(idx * 1.1) * 75;
-            const zoneBg = cfg.theme === 'forest' ? '#E8F5E9' : cfg.theme === 'beach' ? '#FFF8E1' : '#E1F5FE';
-            const zoneDeco = cfg.theme === 'forest' ? '🌲   🌸   🍄' : cfg.theme === 'beach' ? '🌴   🐚   🌊' : '⛄   ❄️   🏔️';
+            const zoneBg = cfg.theme === 'starlight_mega' ? '#28104E' : cfg.theme === 'starlight' ? '#1A237E' : cfg.theme === 'forest' ? '#E8F5E9' : cfg.theme === 'beach' ? '#FFF8E1' : '#E1F5FE';
+            const zoneDeco = cfg.theme === 'starlight_mega' ? '🌌   👑   🌠   ✨' : cfg.theme === 'starlight' ? '✨   🌙   ⭐   🦇' : cfg.theme === 'forest' ? '🌲   🌸   🍄   🏡' : cfg.theme === 'beach' ? '🌴   🐚   🌊   ⛵' : '⛄   ❄️   🏔️   🦌';
 
             return (
               <View key={lvl} style={[styles.mapRow, { backgroundColor: zoneBg }]}>
-                <Text style={styles.zoneDecoText}>{zoneDeco}</Text>
-                {idx > 0 && <Text style={styles.pathFootprints}>🐾  🐾</Text>}
+                <Animated.Text style={[styles.zoneDecoText, { transform: [{ translateX: idx % 2 === 0 ? floatShift : floatShiftRev }] }]}>
+                  {zoneDeco}
+                </Animated.Text>
+                {idx > 0 && <Text style={[styles.pathFootprints, isStar && { color: '#FFF59D' }]}>{isStar ? '✨  ✨' : '🐾  🐾'}</Text>}
                 <TouchableOpacity
                   disabled={!unlocked}
                   onPress={() => startLevel(lvl)}
                   style={[
                     styles.levelNode,
                     { transform: [{ translateX: offset }] },
-                    isCurrent ? styles.nodeCurrent : unlocked ? styles.nodeCleared : styles.nodeLocked
+                    cfg.boss ? styles.nodeBoss : isCurrent ? styles.nodeCurrent : unlocked ? styles.nodeCleared : styles.nodeLocked
                   ]}
                 >
-                  <Text style={styles.nodeNum}>{unlocked ? lvl : '🔒'}</Text>
+                  <Text style={styles.nodeNum}>{unlocked ? (cfg.boss ? cfg.boss.emoji : lvl) : '🔒'}</Text>
                   <Text style={styles.nodeTag}>{cfg.title}</Text>
                 </TouchableOpacity>
               </View>
@@ -886,14 +908,31 @@ export default function App() {
           })}
         </ScrollView>
       )}
-
-      {tab === 'game' && (() => {
+{tab === 'game' && (() => {
         const cfg = getLevelConfig(curLevel);
         let obsCount = 0;
         board.forEach(r => r.forEach(c => { if (c && c.type === 'obstacle') obsCount++; }));
+        const isStar = cfg.theme === 'starlight' || cfg.theme === 'starlight_mega';
+        const gameBg = cfg.theme === 'starlight_mega' ? '#1E0B3B' : cfg.theme === 'starlight' ? '#121858' : cfg.theme === 'beach' ? '#FFF8E1' : cfg.theme === 'snow' ? '#E1F5FE' : '#E8F5E9';
+        const floatDecoTop = isStar ? '✨   🌟   🌙   🌠   ✨' : cfg.theme === 'beach' ? '☁️   🕊️   ☀️   ☁️' : '☁️   🦋   🌸   ☁️';
+        const floatDecoBot = isStar ? '🌌  ⭐  🪐  ⭐  🌌' : cfg.theme === 'beach' ? '🌴  🐚  🦀  🌴' : '🌲  🍄  🌼  🌲';
 
         return (
-          <View style={styles.gameContainer}>
+          <View style={[styles.gameContainer, { backgroundColor: gameBg }]}>
+            <Animated.Text style={[styles.gameDecoLine, { transform: [{ translateX: floatShift }] }]}>{floatDecoTop}</Animated.Text>
+
+            {cfg.boss && (
+              <View style={[styles.bossBar, cfg.boss.isMega && styles.megaBossBar]}>
+                <Text style={styles.bossEmoji}>{cfg.boss.emoji}</Text>
+                <View style={{ flex: 1, marginLeft: 8 }}>
+                  <Text style={styles.bossName}>{cfg.boss.name}（HP: {bossHp}/{cfg.boss.maxHp}）</Text>
+                  <View style={styles.hpTrack}>
+                    <View style={[styles.hpFill, { width: `${Math.max(0, (bossHp / cfg.boss.maxHp) * 100)}%` }]} />
+                  </View>
+                </View>
+              </View>
+            )}
+
             <View style={styles.missionBar}>
               <View style={styles.missionItem}>
                 <Text style={styles.missionLabel}>步數</Text>
@@ -924,7 +963,13 @@ export default function App() {
               </TouchableOpacity>
             </View>
 
-            <Animated.View style={[styles.boardWrap, { transform: [{ translateX: shakeAnim }] }]}>
+            {shuffleToast && (
+              <View style={styles.shuffleBanner}>
+                <Text style={styles.shuffleText}>🔄 無可消除組合，已自動重新洗牌！</Text>
+              </View>
+            )}
+
+            <Animated.View style={[styles.boardWrap, isStar && styles.boardWrapStar, { transform: [{ translateX: shakeAnim }] }]}>
               {board.map((row, r) => (
                 <View key={r} style={styles.boardRow}>
                   {row.map((cell, c) => {
@@ -984,6 +1029,8 @@ export default function App() {
               )}
             </Animated.View>
 
+            <Animated.Text style={[styles.gameDecoLine, { transform: [{ translateX: floatShiftRev }] }]}>{floatDecoBot}</Animated.Text>
+
             <View style={styles.toolBar}>
               <TouchableOpacity
                 style={[styles.toolBtn, activeTool === 'hammer' && styles.toolActive]}
@@ -1012,7 +1059,9 @@ export default function App() {
             </View>
           </View>
         );
-{tab === 'checkin' && (
+      })()}
+
+      {tab === 'checkin' && (
         <ScrollView style={styles.pageScroll}>
           <Text style={styles.sectionTitle}>📅 每日七天登入獎勵</Text>
           {[1, 2, 3, 4, 5, 6, 7].map(day => {
@@ -1025,7 +1074,8 @@ export default function App() {
                   disabled={done}
                   style={[styles.greenBtn, done && { backgroundColor: '#BDBDBD' }]}
                   onPress={() => {
-                    setCheckedDays([...checkedDays, day]);
+                    setCheckedDays
+                      ([...checkedDays, day]);
                     setCoins(c => c + reward);
                     playSfx('win');
                   }}
@@ -1037,8 +1087,7 @@ export default function App() {
           })}
         </ScrollView>
       )}
-
-      {tab === 'shop' && (
+{tab === 'shop' && (
         <ScrollView style={styles.pageScroll} contentContainerStyle={{ paddingBottom: 40 }}>
           <Text style={styles.sectionTitle}>🪙 金幣充值中心（港幣 HK$）</Text>
           <View style={styles.packGrid}>
@@ -1185,8 +1234,8 @@ export default function App() {
           })}
         </ScrollView>
       )}
-      })()}
-{tab === 'profile' && (
+
+      {tab === 'profile' && (
         <View style={styles.pageScroll}>
           <Text style={styles.sectionTitle}>👤 玩家檔案總覽</Text>
           <View style={styles.cardRow}><Text style={styles.cardTitle}>目前最高闖關進度：第 {maxLevel} 關</Text></View>
@@ -1202,15 +1251,14 @@ export default function App() {
           <View style={styles.cardRow}>
             <Text style={styles.cardSub}>
               • 手指按住動物上下左右滑動即可交換位置。{'\n'}
-              • 關卡中點擊右上角技能按鈕，每關可發動 1 次出戰動物大招。{'\n'}
+              • 每 10 關進入星光奇境迎戰小 Boss，每 50 關迎戰宇宙大魔王！{'\n'}
               • 變色龍 🦎 需消除下方阻礙使其一路跌落至綠色箭頭底部即可解鎖。{'\n'}
               • 如有任何問題或建議，歡迎聯絡客服電郵：support@winglokgame.com
             </Text>
           </View>
         </View>
       )}
-
-      {tab !== 'game' && (
+{tab !== 'game' && (
         <View style={styles.bottomNav}>
           {[
             { k: 'map', icon: '🎮', label: '關卡' },
@@ -1315,15 +1363,23 @@ const styles = StyleSheet.create({
   mapHeaderTitle: { fontSize: 19, fontWeight: 'bold', color: '#01579B' },
   mapHeaderSub: { fontSize: 12, color: '#0277BD', marginTop: 2 },
   mapRow: { alignItems: 'center', paddingVertical: 18, borderBottomWidth: 1, borderColor: 'rgba(0,0,0,0.04)' },
-  zoneDecoText: { position: 'absolute', top: 8, fontSize: 16, opacity: 0.7 },
-  pathFootprints: { fontSize: 14, marginBottom: 6, opacity: 0.6 },
-  levelNode: { width: 76, height: 76, borderRadius: 38, justifyContent: 'center', alignItems: 'center', elevation: 4 },
+  zoneDecoText: { position: 'absolute', top: 8, fontSize: 16, opacity: 0.85 },
+  pathFootprints: { fontSize: 14, marginBottom: 6, opacity: 0.7 },
+  levelNode: { width: 78, height: 78, borderRadius: 39, justifyContent: 'center', alignItems: 'center', elevation: 4 },
   nodeCleared: { backgroundColor: '#43A047', borderWidth: 3, borderColor: '#C8E6C9' },
   nodeCurrent: { backgroundColor: '#FF7043', borderWidth: 4, borderColor: '#FFE0B2' },
+  nodeBoss: { backgroundColor: '#6A1B9A', borderWidth: 4, borderColor: '#FFD54F' },
   nodeLocked: { backgroundColor: '#CFD8DC' },
   nodeNum: { fontSize: 22, fontWeight: 'bold', color: '#FFF' },
   nodeTag: { fontSize: 10, color: '#FFF', fontWeight: '600' },
-  gameContainer: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, backgroundColor: '#E8F5E9' },
+  gameContainer: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
+  gameDecoLine: { fontSize: 17, opacity: 0.85 },
+  bossBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#311B92', padding: 8, borderRadius: 14, width: '94%', borderWidth: 1.5, borderColor: '#FFD54F' },
+  megaBossBar: { backgroundColor: '#4A148C', borderColor: '#FF4081', borderWidth: 2 },
+  bossEmoji: { fontSize: 28 },
+  bossName: { color: '#FFF59D', fontWeight: 'bold', fontSize: 13, marginBottom: 4 },
+  hpTrack: { height: 8, backgroundColor: '#1A237E', borderRadius: 4, overflow: 'hidden' },
+  hpFill: { height: '100%', backgroundColor: '#FF5252' },
   missionBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 16, width: '94%', justifyContent: 'space-around', elevation: 2 },
   missionItem: { alignItems: 'center' },
   missionLabel: { fontSize: 11, color: '#757575' },
@@ -1331,7 +1387,10 @@ const styles = StyleSheet.create({
   skillBtn: { backgroundColor: '#FF6F00', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12 },
   skillBtnUsed: { backgroundColor: '#BDBDBD' },
   skillBtnText: { color: '#FFF', fontWeight: 'bold', fontSize: 12 },
-  boardWrap: { padding: 6, backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 18 },
+  shuffleBanner: { backgroundColor: '#FFECB3', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 12 },
+  shuffleText: { color: '#E65100', fontWeight: 'bold', fontSize: 12 },
+  boardWrap: { padding: 6, backgroundColor: 'rgba(255,255,255,0.88)', borderRadius: 18 },
+  boardWrapStar: { backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1.5, borderColor: '#FFD54F' },
   boardRow: { flexDirection: 'row' },
   cell: { margin: 2, borderRadius: 10, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#FFE0B2' },
   cellSelected: { borderWidth: 3, borderColor: '#FF3D00', backgroundColor: '#FFF3E0' },
