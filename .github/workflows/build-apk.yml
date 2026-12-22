@@ -35,7 +35,7 @@ jobs:
           cp App.js temp-app/App.js
           mkdir -p temp-app/assets
 
-          python3 -c '
+          cat << 'EOF' > make_audio.py
           import wave, struct, math
           def make_wav(filename, notes, tempo=0.22, vol=0.25):
               sr = 22050
@@ -51,7 +51,8 @@ jobs:
           make_wav("temp-app/assets/bgm.wav", bgm, 0.28, 0.18)
           make_wav("temp-app/assets/pop.wav", [(587,0.3),(880,0.5)], 0.18, 0.45)
           make_wav("temp-app/assets/boom.wav", [(180,0.4),(120,0.6),(80,0.8)], 0.22, 0.55)
-          '
+          EOF
+          python3 make_audio.py
 
           if [ -f "icon.png" ]; then
             cp icon.png temp-app/assets/icon.png
@@ -65,23 +66,31 @@ jobs:
 
           cd temp-app
           npx expo install expo-av
-          node -e '
-            const fs = require("fs");
-            const appJson = JSON.parse(fs.readFileSync("app.json", "utf8"));
-            appJson.expo.name = "碰碰消";
-            appJson.expo.slug = "petpop-game";
-            appJson.expo.version = "1.0.2";
-            appJson.expo.icon = "./assets/icon.png";
-            appJson.expo.android = {
-              package: "com.winglok.petpop",
-              versionCode: 2,
-              adaptiveIcon: {
-                foregroundImage: "./assets/adaptive-icon.png",
-                backgroundColor: "#FF7A59"
-              }
-            };
-            fs.writeFileSync("app.json", JSON.stringify(appJson, null, 2));
-          '
+
+          cat << 'EOF' > fix_app_json.js
+          const fs = require("fs");
+          let data = { expo: {} };
+          try {
+            const raw = fs.readFileSync("app.json", "utf8").replace(/^\uFEFF/, "");
+            data = JSON.parse(raw);
+          } catch (e) {}
+          data.expo = data.expo || {};
+          data.expo.name = "碰碰消";
+          data.expo.slug = "petpop-game";
+          data.expo.version = "1.0.2";
+          data.expo.icon = "./assets/icon.png";
+          data.expo.android = {
+            package: "com.winglok.petpop",
+            versionCode: 2,
+            adaptiveIcon: {
+              foregroundImage: "./assets/adaptive-icon.png",
+              backgroundColor: "#FF7A59"
+            }
+          };
+          fs.writeFileSync("app.json", JSON.stringify(data, null, 2));
+          EOF
+          node fix_app_json.js
+
           npx expo prebuild --platform android --no-install
 
       - name: Generate Release Keystore
@@ -99,25 +108,27 @@ jobs:
           echo "-keep class expo.modules.** { *; }" >> android/app/proguard-rules.pro
           echo "-keep class com.google.android.exoplayer2.** { *; }" >> android/app/proguard-rules.pro
           echo "-keep class androidx.media3.** { *; }" >> android/app/proguard-rules.pro
-          node -e '
-            const fs = require("fs");
-            let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
-            gradle = gradle.replace(/minifyEnabled\s+true/g, "minifyEnabled false");
-            gradle = gradle.replace(/shrinkResources\s+true/g, "shrinkResources false");
-            const releaseSigning = `
-                release {
-                    storeFile file("petpop-release.keystore")
-                    storePassword "PetPop2026"
-                    keyAlias "petpop-key"
-                    keyPassword "PetPop2026"
-                }
-            `;
-            gradle = gradle.replace(/signingConfigs\s*\{/, "signingConfigs {" + releaseSigning);
-            gradle = gradle.replace(/buildTypes\s*\{\s*release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.debug/, (match) => {
-              return match.replace("signingConfigs.debug", "signingConfigs.release");
-            });
-            fs.writeFileSync("android/app/build.gradle", gradle);
-          '
+
+          cat << 'EOF' > fix_gradle.js
+          const fs = require("fs");
+          let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
+          gradle = gradle.replace(/minifyEnabled\s+true/g, "minifyEnabled false");
+          gradle = gradle.replace(/shrinkResources\s+true/g, "shrinkResources false");
+          const releaseSigning = `
+              release {
+                  storeFile file("petpop-release.keystore")
+                  storePassword "PetPop2026"
+                  keyAlias "petpop-key"
+                  keyPassword "PetPop2026"
+              }
+          `;
+          gradle = gradle.replace(/signingConfigs\s*\{/, "signingConfigs {" + releaseSigning);
+          gradle = gradle.replace(/buildTypes\s*\{\s*release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.debug/, (match) => {
+            return match.replace("signingConfigs.debug", "signingConfigs.release");
+          });
+          fs.writeFileSync("android/app/build.gradle", gradle);
+          EOF
+          node fix_gradle.js
 
       - name: Build Release AAB & APK
         run: |
