@@ -35,24 +35,7 @@ jobs:
           cp App.js temp-app/App.js
           mkdir -p temp-app/assets
 
-          cat << 'EOF' > make_audio.py
-          import wave, struct, math
-          def make_wav(filename, notes, tempo=0.22, vol=0.25):
-              sr = 22050
-              with wave.open(filename, "w") as w:
-                  w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
-                  for freq, dur in notes:
-                      n = int(sr * dur * tempo)
-                      for i in range(n):
-                          env = math.exp(-3.5 * i / max(1, n))
-                          val = int(32767 * vol * env * math.sin(2 * math.pi * freq * i / sr)) if freq > 0 else 0
-                          w.writeframes(struct.pack("<h", max(-32767, min(32767, val))))
-          bgm = [(523,1),(659,1),(784,1),(1046,1.5),(784,1),(659,1),(587,1),(698,1),(880,1),(1174,1.5),(880,1),(698,1),(523,1),(659,1),(784,1),(987,1.5),(784,1),(659,1),(587,1),(523,2),(0,1)]
-          make_wav("temp-app/assets/bgm.wav", bgm, 0.28, 0.18)
-          make_wav("temp-app/assets/pop.wav", [(587,0.3),(880,0.5)], 0.18, 0.45)
-          make_wav("temp-app/assets/boom.wav", [(180,0.4),(120,0.6),(80,0.8)], 0.22, 0.55)
-          EOF
-          python3 make_audio.py
+          python3 -c 'import wave,struct,math; make=lambda f,ns,t=0.22,v=0.25:(lambda w:(w.setnchannels(1),w.setsampwidth(2),w.setframerate(22050),[w.writeframes(struct.pack("<h",max(-32767,min(32767,int(32767*v*math.exp(-3.5*i/max(1,int(22050*d*t)))*math.sin(2*math.pi*fq*i/22050)) if fq>0 else 0)))) for fq,d in ns for i in range(int(22050*d*t))],w.close()))(wave.open(f,"w")); make("temp-app/assets/bgm.wav",[(523,1),(659,1),(784,1),(1046,1.5),(784,1),(659,1),(587,1),(698,1),(880,1),(1174,1.5),(880,1),(698,1),(523,1),(659,1),(784,1),(987,1.5),(784,1),(659,1),(587,1),(523,2),(0,1)],0.28,0.18); make("temp-app/assets/pop.wav",[(587,0.3),(880,0.5)],0.18,0.45); make("temp-app/assets/boom.wav",[(180,0.4),(120,0.6),(80,0.8)],0.22,0.55)'
 
           if [ -f "icon.png" ]; then
             cp icon.png temp-app/assets/icon.png
@@ -66,31 +49,7 @@ jobs:
 
           cd temp-app
           npx expo install expo-av
-
-          cat << 'EOF' > fix_app_json.js
-          const fs = require("fs");
-          let data = { expo: {} };
-          try {
-            const raw = fs.readFileSync("app.json", "utf8").replace(/^\uFEFF/, "");
-            data = JSON.parse(raw);
-          } catch (e) {}
-          data.expo = data.expo || {};
-          data.expo.name = "碰碰消";
-          data.expo.slug = "petpop-game";
-          data.expo.version = "1.0.2";
-          data.expo.icon = "./assets/icon.png";
-          data.expo.android = {
-            package: "com.winglok.petpop",
-            versionCode: 2,
-            adaptiveIcon: {
-              foregroundImage: "./assets/adaptive-icon.png",
-              backgroundColor: "#FF7A59"
-            }
-          };
-          fs.writeFileSync("app.json", JSON.stringify(data, null, 2));
-          EOF
-          node fix_app_json.js
-
+          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="碰碰消";j.expo.slug="petpop-game";j.expo.version="1.0.3";j.expo.icon="./assets/icon.png";j.expo.android={package:"com.winglok.petpop",versionCode:3,adaptiveIcon:{foregroundImage:"./assets/adaptive-icon.png",backgroundColor:"#FF7A59"}};fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
           npx expo prebuild --platform android --no-install
 
       - name: Generate Release Keystore
@@ -101,34 +60,16 @@ jobs:
             -storepass "PetPop2026" -keypass "PetPop2026" \
             -dname "CN=PetPop, OU=Game, O=WingLok, L=HK, S=HK, C=HK"
 
-      - name: Configure Gradle Release Signing & Disable R8 Stripping
+      - name: Configure Gradle Release Signing & ProGuard Keep Rules
         run: |
           cd temp-app
-          echo "android.enableProguardInReleaseBuilds=false" >> android/gradle.properties
           echo "-keep class expo.modules.** { *; }" >> android/app/proguard-rules.pro
           echo "-keep class com.google.android.exoplayer2.** { *; }" >> android/app/proguard-rules.pro
           echo "-keep class androidx.media3.** { *; }" >> android/app/proguard-rules.pro
-
-          cat << 'EOF' > fix_gradle.js
-          const fs = require("fs");
-          let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
-          gradle = gradle.replace(/minifyEnabled\s+true/g, "minifyEnabled false");
-          gradle = gradle.replace(/shrinkResources\s+true/g, "shrinkResources false");
-          const releaseSigning = `
-              release {
-                  storeFile file("petpop-release.keystore")
-                  storePassword "PetPop2026"
-                  keyAlias "petpop-key"
-                  keyPassword "PetPop2026"
-              }
-          `;
-          gradle = gradle.replace(/signingConfigs\s*\{/, "signingConfigs {" + releaseSigning);
-          gradle = gradle.replace(/buildTypes\s*\{\s*release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.debug/, (match) => {
-            return match.replace("signingConfigs.debug", "signingConfigs.release");
-          });
-          fs.writeFileSync("android/app/build.gradle", gradle);
-          EOF
-          node fix_gradle.js
+          echo "-dontwarn expo.modules.**" >> android/app/proguard-rules.pro
+          echo "-dontwarn com.google.android.exoplayer2.**" >> android/app/proguard-rules.pro
+          echo "-dontwarn androidx.media3.**" >> android/app/proguard-rules.pro
+          node -e 'const fs=require("fs");let g=fs.readFileSync("android/app/build.gradle","utf8");const s="\n        release {\n            storeFile file(\"petpop-release.keystore\")\n            storePassword \"PetPop2026\"\n            keyAlias \"petpop-key\"\n            keyPassword \"PetPop2026\"\n        }\n";g=g.replace(/signingConfigs\s*\{/,"signingConfigs {"+s);g=g.replace(/buildTypes\s*\{\s*release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.debug/,m=>m.replace("signingConfigs.debug","signingConfigs.release"));fs.writeFileSync("android/app/build.gradle",g);'
 
       - name: Build Release AAB & APK
         run: |
@@ -139,12 +80,12 @@ jobs:
       - name: Prepare Release Artifacts
         run: |
           mkdir -p release-output
-          cp temp-app/android/app/build/outputs/apk/release/app-release.apk ./release-output/PetPop-v2-test.apk
-          cp temp-app/android/app/build/outputs/bundle/release/app-release.aab ./release-output/PetPop-v2-release.aab
+          cp temp-app/android/app/build/outputs/apk/release/app-release.apk ./release-output/PetPop-v3-test.apk
+          cp temp-app/android/app/build/outputs/bundle/release/app-release.aab ./release-output/PetPop-v3-release.aab
           cp temp-app/android/app/petpop-release.keystore ./release-output/petpop-release.keystore
 
       - name: Upload Release AAB, Test APK & Keystore
         uses: actions/upload-artifact@v4
         with:
-          name: PetPop-GooglePlay-Release-v2
+          name: PetPop-GooglePlay-Release-v3
           path: release-output/
