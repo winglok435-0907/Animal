@@ -964,8 +964,78 @@ export default function App() {
               </View>
             )}
 
-            <View style={styles.missionBar}>
-              <View style={styles.missionItem}><Text style={styles.missionLabel}>步數</Text><Text style={styles.missionVal}>{movesLeft}</Text></View>
+           <View style={styles.missionBar}>
+          <View style={styles.missionItem}>
+            <Text style={styles.missionLabel}>關卡目標</Text>
+            <Text style={styles.missionVal}>{cfg.goalText || `消除 ${cfg.target || 20} 個`}</Text>
+          </View>
+          <View style={styles.missionItem}>
+            <Text style={styles.missionLabel}>已消除</Text>
+            <Text style={styles.missionVal}>{totalCollected || 0}</Text>
+          </View>
+          <View style={styles.missionItem}>
+            <Text style={styles.missionLabel}>剩餘步數</Text>
+            <Text style={[styles.missionVal, movesLeft <= 5 && { color: '#D32F2F' }]}>{movesLeft}</Text>
+          </View>
+        </View>
+
+        <View style={styles.boardWrapper}>
+          {board.map((row, r) => (
+            <View key={r} style={styles.boardRow}>
+              {row.map((cell, c) => {
+                const isSel = selectedCell && selectedCell.r === r && selectedCell.c === c;
+                const isObs = cell && cell.type === 'obstacle';
+                return (
+                  <View
+                    key={`${r}-${c}`}
+                    {...(createPanResponder ? createPanResponder(r, c).panHandlers : {})}
+                    style={[
+                      styles.cell,
+                      isSel && styles.cellSelected,
+                      isObs && styles.cellObstacle,
+                    ]}
+                  >
+                    <Text style={styles.cellEmoji}>{cell ? cell.emoji : ''}</Text>
+                    {cell && cell.special === 'bomb' && <Text style={styles.cellSub}>💣</Text>}
+                    {cell && cell.special === 'rainbow' && <Text style={styles.cellSub}>🌈</Text>}
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.toolBar}>
+          <TouchableOpacity style={styles.toolBtn} onPress={() => handleUseTool && handleUseTool('hammer')}>
+            <Text style={styles.toolEmoji}>🔨</Text>
+            <Text style={styles.toolText}>敲碎</Text>
+            <Text style={styles.toolCount}>{tools?.hammer || 0}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.toolBtn} onPress={() => handleUseTool && handleUseTool('bomb')}>
+            <Text style={styles.toolEmoji}>💣</Text>
+            <Text style={styles.toolText}>炸彈</Text>
+            <Text style={styles.toolCount}>{tools?.bomb || 0}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.toolBtn} onPress={() => handleUseTool && handleUseTool('rainbow')}>
+            <Text style={styles.toolEmoji}>🌈</Text>
+            <Text style={styles.toolText}>彩虹</Text>
+            <Text style={styles.toolCount}>{tools?.rainbow || 0}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.toolBtn, skillUsed && { opacity: 0.4 }]}
+            onPress={() => triggerPetSkill && triggerPetSkill()}
+          >
+            <Text style={styles.toolEmoji}>🐾</Text>
+            <Text style={styles.toolText}>{skillUsed ? '已發動' : '夥伴技'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.quitBtn} onPress={() => setTab('map')}>
+            <Text style={styles.quitText}>撤退</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  })()}
+              
 {tab === 'shop' && (
         <ScrollView style={styles.pageScroll} contentContainerStyle={{ paddingBottom: 40 }}>
           <Text style={styles.sectionTitle}>🪙 金幣充值中心（港幣 HK$）</Text>
