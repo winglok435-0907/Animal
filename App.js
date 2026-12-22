@@ -1,1003 +1,1294 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  StyleSheet,
-  Text,
-  View,
-  TextInput,
-  TouchableOpacity,
-  SafeAreaView,
-  Modal,
-  Alert,
-  ScrollView,
-  Animated,
-  Vibration,
-  Linking,
-  Dimensions,
+  StyleSheet, Text, View, TouchableOpacity, ScrollView,
+  Animated, PanResponder, Vibration, Modal, Alert, SafeAreaView, Dimensions
 } from 'react-native';
 import { Audio } from 'expo-av';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const N = 7;
-const PETS = ['🐶', '🐱', '🐰', '🐻', '🐼', '🦊'];
-const AVATARS = ['🐶', '🐱', '🐰', '🐻', '🐼', '🦊', '🐨', '🐯'];
-const BOMB = '💣';
-const CELL = Math.floor((Dimensions.get('window').width - 48) / N);
-const rand = () => PETS[Math.floor(Math.random() * PETS.length)];
+const { width: SCREEN_W } = Dimensions.get('window');
+const BOARD_SIZE = 7;
+const CELL_SIZE = Math.floor((Math.min(SCREEN_W, 420) - 48) / BOARD_SIZE);
 
-const isObs = (v) => v === 'OBS_1' || v === 'OBS_2' || v === 'OBS_3';
-const obsIcon = (v) => (v === 'OBS_3' ? '🛡️' : v === 'OBS_2' ? '🪨' : '🪵');
-const damageObs = (v) => (v === 'OBS_3' ? 'OBS_2' : v === 'OBS_2' ? 'OBS_1' : null);
-
-const I18N = {
-  zh: {
-    appName: '碰碰消',
-    sub: '萌寵冒險 · 擊碎木石鐵板',
-    soundOn: '🎵 音樂開',
-    soundOff: '🔇 靜音',
-    mapTitle: '🗺️ 萌寵奇幻冒險地圖',
-    mapSub: '點擊發光關卡開始挑戰，擊碎所有木板、石板與鐵板！',
-    backMap: '← 地圖',
-    levelLbl: '關卡',
-    levelVal: (l) => `第 ${l} 關`,
-    obsLbl: '剩餘障礙',
-    movesLbl: '剩餘步數',
-    hammer: '小鎚',
-    bomb: '炸彈',
-    rainbow: '彩虹球',
-    toolTip: (t) => `✨ 已啟用【${t}】，請點擊棋盤目標！`,
-    tabGame: '關卡',
-    tabCheckin: '簽到',
-    tabShop: '商店',
-    tabProfile: '個人',
-    tabSupport: '客服',
-    checkinTitle: '📅 30 天天天簽到獎勵',
-    checkinSub: (d) => `已累積簽到 ${d} / 30 天 · 每逢第 7/14/21/30 天享豪華禮包！`,
-    dayPrefix: (d) => `第${d}天`,
-    claimBtn: (d) => `🎁 立即簽到領取第 ${d} 天獎勵`,
-    claimedBtn: '✅ 今日已完成簽到',
-    shopTitle: '🛒 碰碰消 · 道具補給站',
-    shopSub: (h, b, r) => `目前庫存：🔨小鎚×${h} · 💣炸彈×${b} · 🌈彩虹球×${r}`,
-    profileTitle: '我的個人檔案',
-    avatarTitle: '點擊選擇專屬頭像：',
-    maxLvl: '解鎖關卡',
-    totScore: '累積總分',
-    signDays: '簽到天數',
-    daysUnit: (d) => `${d} 天`,
-    friendsTitle: (c) => `👥 好友列表 (${c})`,
-    friendPlaceholder: '輸入好友 ID (如 PET-8899)',
-    addBtn: '+ 添加',
-    friendProg: (l, s) => `進度：第 ${l} 關 · ${s} 分`,
-    giftBtn: '🎁 送禮',
-    giftedBtn: '已互贈',
-    settingsTitle: '⚙️ 聲音與語言設定',
-    langTitle: '語言設定 (Language)',
-    langSub: '切換繁體中文或 English 介面',
-    bgmTitle: '背景音樂 (BGM)',
-    bgmSub: '萌寵派對輕快背景旋律',
-    sfxTitle: '消除與爆破音效 (SFX)',
-    sfxSub: '消除泡泡聲、敲擊障礙與震動',
-    on: '開啟 ON',
-    off: '關閉 OFF',
-    guideTitle: '📖 障礙物與玩法說明',
-    g1: '• 🪵 木板 (1下)、🪨 石板 (2下)、🛡️ 鐵板 (3下)：在旁邊消除動物或引爆炸彈即可削弱並擊碎！',
-    g2: '• 一次連消 4 隻以上，會在棋盤免費生成【💣 超級炸彈】。',
-    g3: '• 底部三大道具【🔨小鎚】、【💣炸彈】、【🌈彩虹球】點擊使用皆不消耗步數！',
-    supportTitle: '📧 官方客服支援',
-    supportDesc: '如在購買道具禮包、簽到獎勵或好友功能中遇到任何問題，歡迎隨時聯絡客服團隊：',
-    contactBtn: '✉️ 聯絡客服：winglok435@gmail.com',
-    preTitle: (l) => `🎁 第 ${l} 關 · 開局前領獎`,
-    preDesc: '觀看廣告免費領取開局強化，輕鬆擊碎障礙物！',
-    adBombs: '🎬 看廣告領【開局 2 顆 💣 炸彈】',
-    adRainbow: '🎬 看廣告領【🌈 彩虹魔法球 ×1】',
-    adMoves: '🎬 看廣告領【開局步數 +3 步】',
-    skipPre: '不領取，直接進入關卡 →',
-    reviveTitle: '😢 步數用完啦！',
-    reviveDesc: (o) => `場上還剩下 ${o} 塊障礙物，觀看廣告復活繼續擊碎它們！`,
-    adRevive: '🎬 觀看廣告立即復活 (+5 步)',
-    giveUp: '返回關卡地圖',
-    winTitle: (l) => `🎉 第 ${l} 關障礙全數清除！`,
-    winDesc: (s) => `本關獲得積分：${s} 分`,
-    nextLvlBtn: (l) => `前往第 ${l} 關 →`,
-    adPlaying: '📺 贊助商廣告播放中...',
-    adSec: (sec) => `請稍候 ${sec} 秒即可領取獎勵`,
+// 14 種動物角色 + 25 款主題皮膚完整資料庫
+const PETS = [
+  {
+    id: 'dog', name: '旺財', emoji: '🐶', tier: '基礎', price: 300, starter: true,
+    skillName: '忠犬尋寶', skillDesc: '隨機敲碎場上 2 塊木/石/鐵障礙物',
+    skins: [
+      { id: 'dog_s1', name: '神探福爾摩斯', badge: '🔍', border: '#8D6E63', bg: '#EFEBE9', price: 380, desc: '英倫格紋偵探裝＋放大鏡' },
+      { id: 'dog_s2', name: '星際宇航員', badge: '🪐', border: '#1E88E5', bg: '#E3F2FD', price: 380, desc: '太空頭盔＋星光粒子光框' },
+    ]
   },
-  en: {
-    appName: 'PetPop',
-    sub: 'Match-3 · Smash Wood, Stone & Iron',
-    soundOn: '🎵 BGM On',
-    soundOff: '🔇 Muted',
-    mapTitle: '🗺️ Pet Island Adventure Map',
-    mapSub: 'Tap the glowing stage to play & smash all obstacles!',
-    backMap: '← Map',
-    levelLbl: 'Stage',
-    levelVal: (l) => `Lv. ${l}`,
-    obsLbl: 'Blockers',
-    movesLbl: 'Moves',
-    hammer: 'Hammer',
-    bomb: 'Bomb',
-    rainbow: 'Rainbow',
-    toolTip: (t) => `✨ [${t}] active! Tap a tile on the board!`,
-    tabGame: 'Stages',
-    tabCheckin: 'Check-in',
-    tabShop: 'Shop',
-    tabProfile: 'Profile',
-    tabSupport: 'Support',
-    checkinTitle: '📅 30-Day Daily Check-in',
-    checkinSub: (d) => `Checked in ${d} / 30 days · Big bonus on Day 7/14/21/30!`,
-    dayPrefix: (d) => `Day ${d}`,
-    claimBtn: (d) => `🎁 Claim Day ${d} Reward Now`,
-    claimedBtn: '✅ Checked in Today',
-    shopTitle: '🛒 PetPop · Item Shop',
-    shopSub: (h, b, r) => `Bag: 🔨×${h} · 💣×${b} · 🌈×${r}`,
-    profileTitle: 'My Player Profile',
-    avatarTitle: 'Tap to choose your avatar:',
-    maxLvl: 'Unlocked',
-    totScore: 'Total Score',
-    signDays: 'Check-ins',
-    daysUnit: (d) => `${d} d`,
-    friendsTitle: (c) => `👥 Friends List (${c})`,
-    friendPlaceholder: 'Enter Friend ID (e.g. PET-8899)',
-    addBtn: '+ Add',
-    friendProg: (l, s) => `Progress: Lv.${l} · ${s} pts`,
-    giftBtn: '🎁 Gift',
-    giftedBtn: 'Sent',
-    settingsTitle: '⚙️ Audio & Language Settings',
-    langTitle: 'Language / 語言設定',
-    langSub: 'Switch between English & 繁體中文',
-    bgmTitle: 'Background Music (BGM)',
-    bgmSub: 'Cheerful PetPop party melody',
-    sfxTitle: 'Sound Effects (SFX)',
-    sfxSub: 'Pop sounds, blocker hits & vibration',
-    on: 'ON',
-    off: 'OFF',
-    guideTitle: '📖 Blockers & Rules',
-    g1: '• 🪵 Wood (1 hit), 🪨 Stone (2 hits), 🛡️ Iron (3 hits): Match pets or blast bombs next to them!',
-    g2: '• Match 4+ pets at once to spawn a free [💣 Bomb].',
-    g3: '• Bottom boosters [🔨Hammer], [💣Bomb], [🌈Rainbow] cost 0 moves!',
-    supportTitle: '📧 Customer Support',
-    supportDesc: 'Need help with item packs, daily rewards, or friends? Contact our support team anytime:',
-    contactBtn: '✉️ Email Support: winglok435@gmail.com',
-    preTitle: (l) => `🎁 Stage ${l} · Pre-Game Bonus`,
-    preDesc: 'Watch a short ad to claim a free starter booster!',
-    adBombs: '🎬 Watch Ad: [Start with 2 💣 Bombs]',
-    adRainbow: '🎬 Watch Ad: [Free 🌈 Rainbow ×1]',
-    adMoves: '🎬 Watch Ad: [Start with +3 Moves]',
-    skipPre: 'Skip & Start Stage →',
-    reviveTitle: '😢 Out of Moves!',
-    reviveDesc: (o) => `${o} blockers left! Watch an ad to revive and finish the stage!`,
-    adRevive: '🎬 Watch Ad to Revive (+5 Moves)',
-    giveUp: 'Back to Stage Map',
-    winTitle: (l) => `🎉 Stage ${l} Cleared!`,
-    winDesc: (s) => `Stage Score: ${s} pts`,
-    nextLvlBtn: (l) => `Next: Stage ${l} →`,
-    adPlaying: '📺 Sponsor Ad Playing...',
-    adSec: (sec) => `Reward ready in ${sec}s`,
+  {
+    id: 'cat', name: '咪咪', emoji: '🐱', tier: '基礎', price: 300, starter: true,
+    skillName: '貓爪橫掃', skillDesc: '隨機消除一整橫排（7格）方塊與障礙',
+    skins: [
+      { id: 'cat_s1', name: '和風武士貓', badge: '🌸', border: '#EC407A', bg: '#FCE4EC', price: 380, desc: '櫻花武士道＋落櫻劍氣' },
+      { id: 'cat_s2', name: '魔法小女巫', badge: '🧹', border: '#8E24AA', bg: '#F3E5F5', price: 380, desc: '紫晶巫師帽＋飛天掃帚' },
+    ]
   },
-};
-
-const SHOP_PACKS = [
-  { id: 'p18', titleZh: '🌱 新手體驗包', titleEn: '🌱 Starter Pack', price: 18, hammer: 2, bomb: 1, rainbow: 1, desc: '🔨×2 + 💣×1 + 🌈×1' },
-  { id: 'p38', titleZh: '⭐ 超值冒險包', titleEn: '⭐ Adventure Pack', price: 38, hammer: 5, bomb: 3, rainbow: 2, desc: '🔨×5 + 💣×3 + 🌈×2' },
-  { id: 'p68', titleZh: '🔥 豪華大師包', titleEn: '🔥 Master Pack', price: 68, hammer: 10, bomb: 6, rainbow: 5, desc: '🔨×10 + 💣×6 + 🌈×5' },
-  { id: 'p108', titleZh: '👑 至尊傳說包 (最超值)', titleEn: '👑 Legend Pack (Best)', price: 108, hammer: 20, bomb: 12, rainbow: 10, desc: '🔨×20 + 💣×12 + 🌈×10' },
+  {
+    id: 'rabbit', name: '雪球', emoji: '🐰', tier: '基礎', price: 300, starter: true,
+    skillName: '兔兔狂跳', skillDesc: '隨機在棋盤上生成 2 顆超級炸彈',
+    skins: [
+      { id: 'rabbit_s1', name: '愛麗絲紳士兔', badge: '⏱️', border: '#00ACC1', bg: '#E0F7FA', price: 380, desc: '奇幻懷錶＋童話撲克牌' },
+      { id: 'rabbit_s2', name: '賽博電音兔', badge: '⚡', border: '#00E676', bg: '#E8F5E9', price: 380, desc: '霓虹耳機＋未來閃電框' },
+    ]
+  },
+  {
+    id: 'panda', name: '胖達', emoji: '🐻', tier: '進階', price: 880,
+    skillName: '泰山壓頂', skillDesc: '直接轟炸棋盤正中央 3×3（共9格）',
+    skins: [
+      { id: 'panda_s1', name: '功夫宗師', badge: '☯️', border: '#2E7D32', bg: '#E8F5E9', price: 680, desc: '太極陰陽袍＋翠竹光環' },
+      { id: 'panda_s2', name: '重金屬鼓手', badge: '🎸', border: '#D32F2F', bg: '#FFEBEE', price: 680, desc: '搖滾電吉他＋烈焰紅黑框' },
+    ]
+  },
+  {
+    id: 'fox', name: '阿狸', emoji: '🦊', tier: '進階', price: 880,
+    skillName: '靈狐變身', skillDesc: '將場上最多的一種動物全部同化為旺財',
+    skins: [
+      { id: 'fox_s1', name: '神社九尾巫女', badge: '⛩️', border: '#FF6F00', bg: '#FFF8E1', price: 680, desc: '鳥居巫女服＋金色狐火' },
+      { id: 'fox_s2', name: '怪盜基德紳士', badge: '🎩', border: '#3949AB', bg: '#E8EAF6', price: 680, desc: '白色高禮帽＋鑽石單片鏡' },
+    ]
+  },
+  {
+    id: 'frog', name: '呱呱', emoji: '🐸', tier: '進階', price: 880,
+    skillName: '長舌捲擊', skillDesc: '隨機消除一整直列（7格）方塊與障礙',
+    skins: [
+      { id: 'frog_s1', name: '忍者蛙影', badge: '🥷', border: '#37474F', bg: '#ECEFF1', price: 680, desc: '暗夜手裏劍＋疾風忍裝' },
+      { id: 'frog_s2', name: '皇室青蛙王子', badge: '👑', border: '#FBC02D', bg: '#FFFDE7', price: 680, desc: '純金皇冠＋皇家金絲邊' },
+    ]
+  },
+  {
+    id: 'pig', name: '嘟嘟', emoji: '🐷', tier: '進階', price: 880,
+    skillName: '金豬聚財', skillDesc: '本關過關獲得的遊戲金幣直接翻倍（×2）',
+    skins: [
+      { id: 'pig_s1', name: '加勒比海盜王', badge: '🏴‍☠️', border: '#4E342E', bg: '#EFEBE9', price: 680, desc: '海盜船長帽＋黃金寶藏箱' },
+      { id: 'pig_s2', name: '米其林三星大廚', badge: '🍳', border: '#FB8C00', bg: '#FFF3E0', price: 680, desc: '主廚高帽＋黃金平底鍋' },
+    ]
+  },
+  {
+    id: 'lion', name: '雷歐', emoji: '🦁', tier: '稀有', price: 1688,
+    skillName: '百獸之王', skillDesc: '咆哮震波對全場所有障礙物造成 1 點傷害',
+    skins: [
+      { id: 'lion_s1', name: '埃及法老王', badge: '🏺', border: '#FFA000', bg: '#FFF8E1', price: 1280, desc: '金字塔聖殿＋太陽神權杖' },
+      { id: 'lion_s2', name: '斯巴達角鬥士', badge: '🛡️', border: '#C62828', bg: '#FFEBEE', price: 1280, desc: '羅馬戰盔＋赤紅戰盾' },
+    ]
+  },
+  {
+    id: 'penguin', name: '企鵝', emoji: '🐧', tier: '稀有', price: 1688,
+    skillName: '冰川凍結', skillDesc: '立即為本關增加 +5 步剩餘步數',
+    skins: [
+      { id: 'penguin_s1', name: '北歐維京戰士', badge: '🪓', border: '#0288D1', bg: '#E1F5FE', price: 1280, desc: '寒冰雙戰斧＋極光冰晶框' },
+      { id: 'penguin_s2', name: '夏威夷衝浪客', badge: '🏄', border: '#00897B', bg: '#E0F2F1', price: 1280, desc: '扶桑花圈＋碧海衝浪板' },
+    ]
+  },
+  {
+    id: 'koala', name: '考拉', emoji: '🐨', tier: '稀有', price: 1688,
+    skillName: '悠閒小憩', skillDesc: '重新洗牌棋盤並生成 1 顆彩虹球',
+    skins: [
+      { id: 'koala_s1', name: '睡衣派對夢想家', badge: '🌙', border: '#5E35B1', bg: '#EDE7F6', price: 1280, desc: '星月睡帽＋夢幻星雲枕' },
+      { id: 'koala_s2', name: '叢林探險家', badge: '🧭', border: '#558B2F', bg: '#F1F8E9', price: 1280, desc: '古蹟指南針＋翡翠探險帽' },
+    ]
+  },
+  {
+    id: 'tiger', name: '虎爺', emoji: '🐯', tier: '稀有', price: 1688,
+    skillName: '猛虎下山', skillDesc: '同時轟碎棋盤兩條對角線（大「✕」字型）',
+    skins: [
+      { id: 'tiger_s1', name: '未來重裝機甲', badge: '🤖', border: '#455A64', bg: '#ECEFF1', price: 1280, desc: '鈦合金裝甲＋雷射核心' },
+      { id: 'tiger_s2', name: '新春舞獅財神', badge: '🏮', border: '#D50000', bg: '#FFEBEE', price: 1280, desc: '喜慶紅燈籠＋招財金元寶' },
+    ]
+  },
+  {
+    id: 'unicorn', name: '獨角獸', emoji: '🦄', tier: '神寵', price: 5880, god: true,
+    skillName: '終極彩虹風暴', skillDesc: '召喚 3 顆彩虹球並立刻引爆其中 2 顆清空全場兩色動物',
+    skins: [
+      { id: 'unicorn_s1', name: '星穹天馬・創世神諭', badge: '🌌', border: '#AA00FF', bg: '#F3E5F5', price: 2880, desc: '七彩極光聖杯＋星系流光框' },
+    ]
+  },
+  {
+    id: 'dragon', name: '小青龍', emoji: '🐉', tier: '神寵', price: 5880, god: true,
+    skillName: '真龍滅世', skillDesc: '龍息同時轟碎雙橫排＋雙直列（「井」字全清含障礙）',
+    skins: [
+      { id: 'dragon_s1', name: '紫金帝王・九天應龍', badge: '⚡', border: '#6200EA', bg: '#EDE7F6', price: 2880, desc: '帝王紫金龍紋＋九天雷電珠' },
+    ]
+  },
+  {
+    id: 'owl', name: '貓頭鷹博士', emoji: '🦉', tier: '神寵', price: 5880, god: true,
+    skillName: '時空賢者', skillDesc: '三重神技：粉碎 4 塊障礙＋額外 +6 步＋生成 1 顆炸彈',
+    skins: [
+      { id: 'owl_s1', name: '蒸氣龐克・時間領主', badge: '⏳', border: '#6D4C41', bg: '#EFEBE9', price: 2880, desc: '古銅機械齒輪＋時空沙漏' },
+    ]
+  },
 ];
 
-const DAILY_REWARDS = Array.from({ length: 30 }, (_, i) => {
-  const day = i + 1;
-  if (day === 30) return { day, icon: '👑', labelZh: '終極大禮', labelEn: 'Mega Box', hammer: 5, bomb: 3, rainbow: 3, big: true };
-  if (day % 7 === 0) return { day, icon: '🎁', labelZh: '週大禮包', labelEn: 'Week Box', hammer: 2, bomb: 2, rainbow: 1, big: true };
-  if (day % 3 === 0) return { day, icon: '🌈', labelZh: '彩虹球×1', labelEn: 'Rainbow×1', hammer: 0, bomb: 0, rainbow: 1, big: false };
-  if (day % 2 === 0) return { day, icon: '💣', labelZh: '炸彈×1', labelEn: 'Bomb×1', hammer: 0, bomb: 1, rainbow: 0, big: false };
-  return { day, icon: '🔨', labelZh: '小鎚×1', labelEn: 'Hammer×1', hammer: 1, bomb: 0, rainbow: 0, big: false };
-});
-
-const INIT_FRIENDS = [
-  { id: 'PET-1024', name: '小美 🐱', level: 12, score: 14500, gifted: false },
-  { id: 'PET-3388', name: '阿軒 🐶', level: 8, score: 9200, gifted: false },
-  { id: 'PET-5670', name: 'Cherry 🐰', level: 5, score: 5800, gifted: false },
+const BASIC_ANIMALS = [
+  { id: 'dog', emoji: '🐶' },
+  { id: 'cat', emoji: '🐱' },
+  { id: 'rabbit', emoji: '🐰' },
+  { id: 'panda', emoji: '🐻' },
+  { id: 'fox', emoji: '🦊' },
+  { id: 'frog', emoji: '🐸' },
 ];
 
-const MAP_STAGES = Array.from({ length: 15 }, (_, i) => {
-  const stg = i + 1;
-  const zone = stg <= 5 ? '🌳' : stg <= 10 ? '🏖️' : '🏔️';
-  const offset = stg % 4 === 1 ? -55 : stg % 4 === 2 ? 0 : stg % 4 === 3 ? 55 : 0;
-  return { stage: stg, zone, offset };
-});
+// 港幣金幣充值檔位
+const COIN_PACKS = [
+  { id: 'coins_28', hkd: 28, base: 300, bonus: 0, total: 300, tag: '入門體驗' },
+  { id: 'coins_48', hkd: 48, base: 520, bonus: 80, total: 600, tag: '加贈 15%' },
+  { id: 'coins_108', hkd: 108, base: 1200, bonus: 300, total: 1500, tag: '🔥 最受歡迎', hot: true },
+  { id: 'coins_216', hkd: 216, base: 2500, bonus: 700, total: 3200, tag: '超值禮包' },
+  { id: 'coins_532', hkd: 532, base: 6200, bonus: 1800, total: 8000, tag: '👑 至尊神寵包', best: true },
+];
 
-const countObstacles = (b) => {
-  let cnt = 0;
-  for (let r = 0; r < N; r++) {
-    for (let c = 0; c < N; c++) if (isObs(b[r][c])) cnt++;
-  }
-  return cnt;
+// 多樣化異形棋盤與關卡設計（含障礙、收集指定動物、護送變色龍跌落）
+const LEVELS = [
+  {
+    level: 1, title: '綠野初遇', theme: 'forest', moves: 20,
+    shape: 'full', obstacles: [{ r: 3, c: 2, hp: 1 }, { r: 3, c: 3, hp: 1 }, { r: 3, c: 4, hp: 1 }],
+    collect: null, chameleons: 0, reward: 120
+  },
+  {
+    level: 2, title: '十字聖殿', theme: 'forest', moves: 22,
+    shape: 'cross', obstacles: [{ r: 2, c: 3, hp: 1 }, { r: 4, c: 3, hp: 1 }, { r: 3, c: 2, hp: 2 }, { r: 3, c: 4, hp: 2 }],
+    collect: { id: 'cat', emoji: '🐱', name: '咪咪', count: 20 }, chameleons: 0, reward: 150
+  },
+  {
+    level: 3, title: '變色龍峽谷', theme: 'forest', moves: 25,
+    shape: 'hourglass', obstacles: [{ r: 4, c: 2, hp: 1 }, { r: 4, c: 3, hp: 2 }, { r: 4, c: 4, hp: 1 }],
+    collect: null, chameleons: 4, reward: 180
+  },
+  {
+    level: 4, title: '回字迷宮', theme: 'beach', moves: 26,
+    shape: 'hollow', obstacles: [{ r: 1, c: 3, hp: 2 }, { r: 5, c: 3, hp: 2 }, { r: 3, c: 1, hp: 3 }, { r: 3, c: 5, hp: 3 }],
+    collect: { id: 'dog', emoji: '🐶', name: '旺財', count: 24 }, chameleons: 0, reward: 220
+  },
+  {
+    level: 5, title: '愛心海灣', theme: 'beach', moves: 28,
+    shape: 'diamond', obstacles: [{ r: 3, c: 3, hp: 3 }, { r: 2, c: 3, hp: 2 }, { r: 4, c: 3, hp: 2 }],
+    collect: { id: 'rabbit', emoji: '🐰', name: '雪球', count: 18 }, chameleons: 2, reward: 260
+  },
+];
+
+const getLevelConfig = (lvl) => {
+  if (lvl <= LEVELS.length) return LEVELS[lvl - 1];
+  const shapes = ['full', 'cross', 'hourglass', 'hollow', 'diamond'];
+  const themes = ['forest', 'beach', 'snow'];
+  const shape = shapes[(lvl - 1) % shapes.length];
+  const theme = themes[Math.floor((lvl - 1) / 3) % themes.length];
+  const targetPet = BASIC_ANIMALS[lvl % BASIC_ANIMALS.length];
+  return {
+    level: lvl,
+    title: `奇幻第 ${lvl} 關`,
+    theme,
+    moves: 24 + (lvl % 5),
+    shape,
+    obstacles: [
+      { r: 2, c: 2, hp: 1 }, { r: 2, c: 4, hp: 1 },
+      { r: 3, c: 3, hp: 3 }, { r: 4, c: 2, hp: 2 }, { r: 4, c: 4, hp: 2 }
+    ],
+    collect: { id: targetPet.id, emoji: targetPet.emoji, name: '萌寵', count: 18 + (lvl % 8) },
+    chameleons: lvl % 2 === 1 ? 3 : 0,
+    reward: 150 + lvl * 15,
+  };
 };
 
-const makeBoard = (lvl = 1, bombCount = 0) => {
-  const b = [];
-  for (let r = 0; r < N; r++) {
-    const row = [];
-    for (let c = 0; c < N; c++) {
-      let p = rand();
-      while ((c >= 2 && row[c - 1] === p && row[c - 2] === p) || (r >= 2 && b[r - 1][c] === p && b[r - 2][c] === p)) p = rand();
-      row.push(p);
-    }
-    b.push(row);
+const isCellActive = (shape, r, c) => {
+  if (shape === 'cross') {
+    if ((r < 2 || r > 4) && (c < 2 || c > 4)) return false;
+  } else if (shape === 'hourglass') {
+    if ((r === 2 || r === 4) && (c === 0 || c === 6)) return false;
+    if (r === 3 && (c <= 1 || c >= 5)) return false;
+  } else if (shape === 'hollow') {
+    if (r >= 2 && r <= 4 && c >= 2 && c <= 4) return false;
+  } else if (shape === 'diamond') {
+    if (Math.abs(r - 3) + Math.abs(c - 3) > 4) return false;
   }
-
-  // 根據關卡放置木板(OBS_1)、石板(OBS_2)、鐵板(OBS_3)
-  const woodNum = Math.min(6, 3 + lvl);
-  const stoneNum = lvl >= 2 ? Math.min(5, lvl) : 0;
-  const ironNum = lvl >= 3 ? Math.min(4, lvl - 2) : 0;
-  const obsList = [
-    ...Array(ironNum).fill('OBS_3'),
-    ...Array(stoneNum).fill('OBS_2'),
-    ...Array(woodNum).fill('OBS_1'),
-  ];
-
-  obsList.forEach((obType) => {
-    let tries = 0;
-    while (tries < 30) {
-      const rr = 1 + Math.floor(Math.random() * (N - 2));
-      const cc = 1 + Math.floor(Math.random() * (N - 2));
-      if (!isObs(b[rr][cc])) {
-        b[rr][cc] = obType;
-        break;
-      }
-      tries++;
-    }
-  });
-
-  let placed = 0;
-  while (placed < bombCount) {
-    const rr = Math.floor(Math.random() * N);
-    const cc = Math.floor(Math.random() * N);
-    if (!isObs(b[rr][cc]) && b[rr][cc] !== BOMB) { b[rr][cc] = BOMB; placed++; }
-  }
-  return b;
+  return true;
 };
-
-const getMatches = (b) => {
-  const m = new Set();
-  let spawnBombAt = null;
-  for (let r = 0; r < N; r++) {
-    let c = 0;
-    while (c < N) {
-      const val = b[r][c];
-      if (!val || val === BOMB || isObs(val)) { c++; continue; }
-      let len = 1;
-      while (c + len < N && b[r][c + len] === val) len++;
-      if (len >= 3) {
-        for (let k = 0; k < len; k++) m.add(`${r},${c + k}`);
-        if (len >= 4) spawnBombAt = [r, c + 1];
-      }
-      c += len;
-    }
-  }
-  for (let c = 0; c < N; c++) {
-    let r = 0;
-    while (r < N) {
-      const val = b[r][c];
-      if (!val || val === BOMB || isObs(val)) { r++; continue; }
-      let len = 1;
-      while (r + len < N && b[r + len][c] === val) len++;
-      if (len >= 3) {
-        for (let k = 0; k < len; k++) m.add(`${r + k},${c}`);
-        if (len >= 4) spawnBombAt = [r + 1, c];
-      }
-      r += len;
-    }
-  }
-  return { coords: Array.from(m).map((x) => x.split(',').map(Number)), spawnBombAt };
-};
-
-const dropPets = (b, coords, spawnBombAt = null, hitAdjacentObs = true) => {
-  const next = b.map((row) => [...row]);
-  const damagedObs = new Set();
-
-  coords.forEach(([r, c]) => {
-    if (isObs(next[r][c])) {
-      next[r][c] = damageObs(next[r][c]);
-    } else {
-      next[r][c] = null;
-      if (hitAdjacentObs) {
-        [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].forEach(([nr, nc]) => {
-          if (nr >= 0 && nr < N && nc >= 0 && nc < N && isObs(next[nr][nc])) {
-            damagedObs.add(`${nr},${nc}`);
-          }
-        });
-      }
-    }
-  });
-
-  damagedObs.forEach((key) => {
-    const [or, oc] = key.split(',').map(Number);
-    if (isObs(next[or][oc])) next[or][oc] = damageObs(next[or][oc]);
-  });
-
-  if (spawnBombAt && next[spawnBombAt[0]][spawnBombAt[1]] === null) {
-    next[spawnBombAt[0]][spawnBombAt[1]] = BOMB;
-  }
-
-  for (let c = 0; c < N; c++) {
-    const animals = [];
-    for (let r = N - 1; r >= 0; r--) {
-      if (!isObs(next[r][c]) && next[r][c] !== null) animals.push(next[r][c]);
-    }
-    let idx = 0;
-    for (let r = N - 1; r >= 0; r--) {
-      if (!isObs(next[r][c])) {
-        next[r][c] = idx < animals.length ? animals[idx++] : rand();
-      }
-    }
-  }
-  return next;
-};
-
 export default function App() {
-  const [lang, setLang] = useState('zh');
-  const t = I18N[lang];
+  const [tab, setTab] = useState('map'); // map | game | checkin | shop | profile | support
+  const [coins, setCoins] = useState(500);
+  const [unlockedPets, setUnlockedPets] = useState([]);
+  const [equippedPet, setEquippedPet] = useState('dog');
+  const [unlockedSkins, setUnlockedSkins] = useState([]);
+  const [equippedSkins, setEquippedSkins] = useState({});
+  const [maxLevel, setMaxLevel] = useState(1);
+  const [isVip, setIsVip] = useState(false);
+  const [checkedDays, setCheckedDays] = useState([]);
+  const [items, setItems] = useState({ hammer: 3, bomb: 2, rainbow: 1 });
+  const [starterModal, setStarterModal] = useState(false);
 
-  const [activeTab, setActiveTab] = useState('game');
-  const [inStage, setInStage] = useState(false);
-  const [unlockedLevel, setUnlockedLevel] = useState(1);
-  const [playingLevel, setPlayingLevel] = useState(1);
-
-  const [myId] = useState(() => 'PET-' + Math.floor(1000 + Math.random() * 9000));
-  const [avatar, setAvatar] = useState('🐶');
-
-  const [board, setBoard] = useState(() => makeBoard(1, 0));
-  const [sel, setSel] = useState(null);
-  const [score, setScore] = useState(0);
-  const [totalScore, setTotalScore] = useState(0);
-  const [moves, setMoves] = useState(22);
-  const [combo, setCombo] = useState(0);
-  const [busy, setBusy] = useState(false);
-
-  const [fxText, setFxText] = useState('');
-  const [flashKeys, setFlashKeys] = useState(new Set());
-  const boardScale = useRef(new Animated.Value(1)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  const [bgmOn, setBgmOn] = useState(true);
-  const [sfxOn, setSfxOn] = useState(true);
-  const bgmRef = useRef(null);
-
-  const [items, setItems] = useState({ hammer: 2, bomb: 1, rainbow: 1 });
+  // 遊戲狀態
+  const [curLevel, setCurLevel] = useState(1);
+  const [board, setBoard] = useState([]);
+  const [movesLeft, setMovesLeft] = useState(20);
+  const [collectedCount, setCollectedCount] = useState(0);
+  const [chameleonsRescued, setChameleonsRescued] = useState(0);
+  const [skillUsed, setSkillUsed] = useState(false);
+  const [doubleCoinBuff, setDoubleCoinBuff] = useState(false);
   const [activeTool, setActiveTool] = useState(null);
-  const [claimedDays, setClaimedDays] = useState([]);
-  const [lastClaimDate, setLastClaimDate] = useState('');
-
-  const [friends, setFriends] = useState(INIT_FRIENDS);
-  const [friendInput, setFriendInput] = useState('');
-
-  const [preGameModal, setPreGameModal] = useState(false);
-  const [reviveModal, setReviveModal] = useState(false);
+  const [selectedCell, setSelectedCell] = useState(null);
   const [winModal, setWinModal] = useState(false);
-  const [adState, setAdState] = useState({ visible: false, sec: 3, rewardType: null });
+  const [loseModal, setLoseModal] = useState(false);
+  const [adPlaying, setAdPlaying] = useState(false);
+  const [lastReward, setLastReward] = useState(0);
+  const [blastPos, setBlastPos] = useState(null);
+  const [musicOn, setMusicOn] = useState(true);
+  const [expandedPetId, setExpandedPetId] = useState(null);
 
-  const todayStr = new Date().toDateString();
-  const canClaimToday = lastClaimDate !== todayStr;
-  const nextSignDay = (claimedDays.length % 30) + 1;
-  const remObs = countObstacles(board);
+  // 動畫值
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+  const blastScale = useRef(new Animated.Value(0)).current;
+  const dropAnims = useRef(
+    Array.from({ length: BOARD_SIZE }, () =>
+      Array.from({ length: BOARD_SIZE }, () => new Animated.Value(0))
+    )
+  ).current;
 
+  const bgmRef = useRef(null);
+  const soundsRef = useRef({});
+  const stateRef = useRef({});
+
+  // 讀取本地存檔
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.14, duration: 650, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 650, useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem('PETPOP_SAVE_V2');
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d.coins !== undefined) setCoins(d.coins);
+          if (d.unlockedPets) setUnlockedPets(d.unlockedPets);
+          if (d.equippedPet) setEquippedPet(d.equippedPet);
+          if (d.unlockedSkins) setUnlockedSkins(d.unlockedSkins);
+          if (d.equippedSkins) setEquippedSkins(d.equippedSkins);
+          if (d.maxLevel) setMaxLevel(d.maxLevel);
+          if (d.isVip) setIsVip(d.isVip);
+          if (d.checkedDays) setCheckedDays(d.checkedDays);
+          if (d.items) setItems(d.items);
+          if (!d.unlockedPets || d.unlockedPets.length === 0) setStarterModal(true);
+        } else {
+          setStarterModal(true);
+        }
+      } catch (e) {
+        setStarterModal(true);
+      }
+    })();
   }, []);
 
+  // 自動儲存進度
+  useEffect(() => {
+    const saveObj = { coins, unlockedPets, equippedPet, unlockedSkins, equippedSkins, maxLevel, isVip, checkedDays, items };
+    AsyncStorage.setItem('PETPOP_SAVE_V2', JSON.stringify(saveObj)).catch(() => {});
+  }, [coins, unlockedPets, equippedPet, unlockedSkins, equippedSkins, maxLevel, isVip, checkedDays, items]);
+
+  // 音效初始化與播放
   useEffect(() => {
     let mounted = true;
-    const manageBgm = async () => {
+    (async () => {
       try {
-        await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
-        if (bgmOn) {
-          if (!bgmRef.current) {
-            const { sound } = await Audio.Sound.createAsync(require('./assets/bgm.wav'), { isLooping: true, volume: 0.4 });
-            if (mounted) { bgmRef.current = sound; await sound.playAsync(); }
-          } else {
-            await bgmRef.current.playAsync();
-          }
-        } else if (bgmRef.current) {
-          await bgmRef.current.pauseAsync();
+        await Audio.setAudioModeAsync({
+          playsInSilentModeIOS: true,
+          staysActiveInBackground: false,
+          shouldDuckAndroid: true,
+        });
+        const { sound: bgm } = await Audio.Sound.createAsync(
+          require('./assets/bgm.wav'),
+          { isLooping: true, volume: 0.65 }
+        );
+        if (mounted) {
+          bgmRef.current = bgm;
+          if (musicOn) await bgm.playAsync();
+        }
+        const sFiles = {
+          pop: require('./assets/pop.wav'),
+          boom: require('./assets/boom.wav'),
+          wood: require('./assets/wood.wav'),
+          stone: require('./assets/stone.wav'),
+          iron: require('./assets/iron.wav'),
+          win: require('./assets/win.wav'),
+        };
+        for (const k of Object.keys(sFiles)) {
+          const { sound } = await Audio.Sound.createAsync(sFiles[k], { volume: 1.0 });
+          soundsRef.current[k] = sound;
         }
       } catch (e) {}
+    })();
+    return () => {
+      mounted = false;
+      if (bgmRef.current) bgmRef.current.unloadAsync().catch(() => {});
+      Object.values(soundsRef.current).forEach(s => s && s.unloadAsync().catch(() => {}));
     };
-    manageBgm();
-    return () => { mounted = false; };
-  }, [bgmOn]);
+  }, []);
 
-  const triggerFeedback = async (type = 'pop', label = '') => {
-    if (label) {
-      setFxText(label);
-      setTimeout(() => setFxText(''), 900);
-    }
-    Animated.sequence([
-      Animated.timing(boardScale, { toValue: type === 'boom' ? 1.03 : 1.015, duration: 90, useNativeDriver: true }),
-      Animated.timing(boardScale, { toValue: 1, duration: 110, useNativeDriver: true }),
-    ]).start();
-
-    if (!sfxOn) return;
+  const toggleMusic = async () => {
+    const next = !musicOn;
+    setMusicOn(next);
     try {
-      Vibration.vibrate(type === 'boom' ? 60 : 20);
-      const asset = type === 'boom' ? require('./assets/boom.wav') : require('./assets/pop.wav');
-      const { sound } = await Audio.Sound.createAsync(asset);
-      await sound.playAsync();
-      setTimeout(() => sound.unloadAsync(), 1000);
+      if (bgmRef.current) {
+        if (next) await bgmRef.current.playAsync();
+        else await bgmRef.current.pauseAsync();
+      }
     } catch (e) {}
   };
 
-  useEffect(() => {
-    if (!inStage) return;
-    const { coords, spawnBombAt } = getMatches(board);
-    if (coords.length > 0) {
-      setBusy(true);
-      setFlashKeys(new Set(coords.map(([r, c]) => `${r},${c}`)));
-      const tmr = setTimeout(() => {
-        const nextCombo = combo + 1;
-        const pts = coords.length * 40 * nextCombo;
-        setCombo(nextCombo);
-        setScore((s) => s + pts);
-        setTotalScore((tot) => tot + pts);
-        setFlashKeys(new Set());
-        setBoard((prev) => dropPets(prev, coords, spawnBombAt, true));
-        triggerFeedback('pop', nextCombo > 1 ? `🔥 ${nextCombo} COMBO +${pts}!` : `✨ +${pts}`);
-      }, 220);
-      return () => clearTimeout(tmr);
-    } else {
-      setBusy(false);
-      setCombo(0);
+  const playSfx = async (key) => {
+    try {
+      const s = soundsRef.current[key];
+      if (s) {
+        await s.setPositionAsync(0);
+        await s.playAsync();
+      }
+    } catch (e) {}
+  };
+
+  // 大爆炸螢幕震動與火光特效
+  const triggerBombVisual = (r, c) => {
+    playSfx('boom');
+    Vibration.vibrate([0, 80, 40, 140]);
+    setBlastPos({ r, c });
+    blastScale.setValue(0.2);
+    Animated.parallel([
+      Animated.sequence([
+        Animated.timing(shakeAnim, { toValue: 12, duration: 45, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: -12, duration: 45, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 9, duration: 45, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: -9, duration: 45, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 0, duration: 45, useNativeDriver: true }),
+      ]),
+      Animated.sequence([
+        Animated.spring(blastScale, { toValue: 1.6, friction: 4, useNativeDriver: true }),
+        Animated.timing(blastScale, { toValue: 0, duration: 220, useNativeDriver: true }),
+      ])
+    ]).start(() => setBlastPos(null));
+  };
+
+  // 動物由上往下跌落動畫
+  const triggerDropAnim = (dropMap) => {
+    const anims = [];
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        const dist = dropMap[r][c];
+        if (dist > 0) {
+          dropAnims[r][c].setValue(-dist * CELL_SIZE);
+          anims.push(
+            Animated.spring(dropAnims[r][c], {
+              toValue: 0,
+              friction: 6,
+              tension: 65,
+              useNativeDriver: true,
+            })
+          );
+        }
+      }
     }
-  }, [board, inStage]);
+    if (anims.length > 0) Animated.parallel(anims).start();
+  };
 
-  useEffect(() => {
-    if (!inStage || busy || preGameModal || adState.visible || activeTab !== 'game') return;
-    if (remObs === 0) {
-      setWinModal(true);
-      if (playingLevel >= unlockedLevel) setUnlockedLevel(playingLevel + 1);
-    } else if (moves <= 0) {
-      setReviveModal(true);
+  const randomAnimal = () => {
+    const a = BASIC_ANIMALS[Math.floor(Math.random() * BASIC_ANIMALS.length)];
+    return { type: a.id, emoji: a.emoji, special: null, hp: 0, isChameleon: false };
+  };
+
+  // 建立新關卡棋盤
+  const startLevel = (lvl) => {
+    const cfg = getLevelConfig(lvl);
+    const grid = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => {
+        if (!isCellActive(cfg.shape, r, c)) return null;
+        return randomAnimal();
+      })
+    );
+    // 避免開局直接三連消
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        if (!grid[r][c]) continue;
+        while (
+          (c >= 2 && grid[r][c - 1] && grid[r][c - 2] && grid[r][c - 1].type === grid[r][c].type && grid[r][c - 2].type === grid[r][c].type) ||
+          (r >= 2 && grid[r - 1][c] && grid[r - 2][c] && grid[r - 1][c].type === grid[r][c].type && grid[r - 2][c].type === grid[r][c].type)
+        ) {
+          grid[r][c] = randomAnimal();
+        }
+      }
     }
-  }, [remObs, moves, busy, preGameModal, adState.visible, activeTab, inStage]);
-
-  useEffect(() => {
-    if (!adState.visible) return;
-    if (adState.sec <= 0) {
-      const rType = adState.rewardType;
-      setAdState({ visible: false, sec: 3, rewardType: null });
-      if (rType === 'pre_moves') { setMoves(25); setBoard(makeBoard(playingLevel, 0)); setPreGameModal(false); }
-      else if (rType === 'pre_bombs') { setMoves(22); setBoard(makeBoard(playingLevel, 2)); setPreGameModal(false); }
-      else if (rType === 'pre_rainbow') { setItems((p) => ({ ...p, rainbow: p.rainbow + 1 })); setMoves(22); setBoard(makeBoard(playingLevel, 0)); setPreGameModal(false); }
-      else if (rType === 'revive') { setReviveModal(false); setMoves(5); }
-      return;
-    }
-    const timer = setTimeout(() => setAdState((p) => ({ ...p, sec: p.sec - 1 })), 1000);
-    return () => clearTimeout(timer);
-  }, [adState]);
-
-  const openStage = (stgNum) => {
-    if (stgNum > unlockedLevel) return;
-    setPlayingLevel(stgNum);
-    setScore(0);
-    setSel(null);
-    setActiveTool(null);
-    setInStage(true);
-    setPreGameModal(true);
-  };
-
-  const watchAd = (rewardType) => setAdState({ visible: true, sec: 3, rewardType });
-
-  const claimDailyReward = () => {
-    if (!canClaimToday) return;
-    const reward = DAILY_REWARDS[nextSignDay - 1];
-    setItems((prev) => ({ hammer: prev.hammer + reward.hammer, bomb: prev.bomb + reward.bomb, rainbow: prev.rainbow + reward.rainbow }));
-    const updated = claimedDays.length >= 30 ? [1] : [...claimedDays, nextSignDay];
-    setClaimedDays(updated);
-    setLastClaimDate(todayStr);
-    triggerFeedback('pop', '🎁 +1');
-    Alert.alert('🎉', `🔨×${reward.hammer}  💣×${reward.bomb}  🌈×${reward.rainbow}`);
-  };
-
-  const buyPack = (pack) => {
-    const pTitle = lang === 'zh' ? pack.titleZh : pack.titleEn;
-    Alert.alert(pTitle, `HK$${pack.price} · ${pack.desc}`, [
-      { text: lang === 'zh' ? '取消' : 'Cancel', style: 'cancel' },
-      {
-        text: lang === 'zh' ? '確認購買' : 'Confirm',
-        onPress: () => {
-          setItems((p) => ({ hammer: p.hammer + pack.hammer, bomb: p.bomb + pack.bomb, rainbow: p.rainbow + pack.rainbow }));
-          triggerFeedback('boom', '🎉');
-          setActiveTab('game');
-        },
-      },
-    ]);
-  };
-
-  const addFriend = () => {
-    const code = friendInput.trim().toUpperCase();
-    if (!code) return;
-    if (friends.some((f) => f.id === code)) return;
-    const randPet = AVATARS[Math.floor(Math.random() * AVATARS.length)];
-    const newF = { id: code, name: `Player (${code}) ${randPet}`, level: Math.floor(2 + Math.random() * 10), score: Math.floor(2000 + Math.random() * 8000), gifted: false };
-    setFriends([newF, ...friends]);
-    setFriendInput('');
-  };
-
-  const sendFriendGift = (fid) => {
-    setFriends((prev) => prev.map((f) => (f.id === fid ? { ...f, gifted: true } : f)));
-    setItems((p) => ({ ...p, hammer: p.hammer + 1 }));
-    triggerFeedback('pop', '🎁 +1 🔨');
-  };
-
-  const triggerBombAt = (br, bc, consumeStep = true) => {
-    const blast = [];
-    for (let r = Math.max(0, br - 1); r <= Math.min(N - 1, br + 1); r++) {
-      for (let c = Math.max(0, bc - 1); c <= Math.min(N - 1, bc + 1); c++) blast.push([r, c]);
-    }
-    const pts = blast.length * 50;
-    setScore((s) => s + pts);
-    setTotalScore((tot) => tot + pts);
-    if (consumeStep) setMoves((m) => Math.max(0, m - 1));
-    setBoard((prev) => dropPets(prev, blast, null, false));
-    setSel(null);
-    triggerFeedback('boom', `💥 +${pts}`);
-  };
-
-  const selectTool = (toolKey) => {
-    if (activeTool === toolKey) return setActiveTool(null);
-    if (items[toolKey] <= 0) {
-      setActiveTab('shop');
-      return;
-    }
-    setActiveTool(toolKey);
-    setSel(null);
-  };
-
-  const tap = (r, c) => {
-    if (busy || moves <= 0) return;
-    const cellVal = board[r][c];
-
-    if (activeTool) {
-      if (activeTool === 'hammer') {
-        setItems((p) => ({ ...p, hammer: p.hammer - 1 }));
-        setScore((s) => s + 80);
-        setTotalScore((tot) => tot + 80);
-        setBoard((prev) => dropPets(prev, [[r, c]], null, false));
-        triggerFeedback('pop', '🔨 +80');
-      } else if (activeTool === 'bomb') {
-        setItems((p) => ({ ...p, bomb: p.bomb - 1 }));
-        triggerBombAt(r, c, false);
-      } else if (activeTool === 'rainbow') {
-        if (isObs(cellVal) || cellVal === BOMB) return;
-        const sameCoords = [];
-        for (let rr = 0; rr < N; rr++) {
-          for (let cc = 0; cc < N; cc++) {
-            if (board[rr][cc] === cellVal) sameCoords.push([rr, cc]);
+    // 放置障礙物（木1/石2/鐵3）
+    cfg.obstacles.forEach(ob => {
+      if (grid[ob.r] && grid[ob.r][ob.c]) {
+        grid[ob.r][ob.c] = { type: 'obstacle', emoji: '', special: null, hp: ob.hp, isChameleon: false };
+      }
+    });
+    // 若有護送變色龍任務，頂部放入最多 2 隻變色龍
+    let spawned = 0;
+    if (cfg.chameleons > 0) {
+      for (let c = 1; c < BOARD_SIZE - 1 && spawned < Math.min(2, cfg.chameleons); c += 2) {
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          if (grid[r][c] && grid[r][c].type !== 'obstacle') {
+            grid[r][c] = { type: 'chameleon', emoji: '🦎', special: null, hp: 0, isChameleon: true };
+            spawned++;
+            break;
           }
         }
-        const pts = sameCoords.length * 75;
-        setItems((p) => ({ ...p, rainbow: p.rainbow - 1 }));
-        setScore((s) => s + pts);
-        setTotalScore((tot) => tot + pts);
-        setBoard((prev) => dropPets(prev, sameCoords, null, true));
-        triggerFeedback('boom', `🌈 +${pts}`);
       }
-      setActiveTool(null);
+    }
+    setCurLevel(lvl);
+    setBoard(grid);
+    setMovesLeft(cfg.moves);
+    setCollectedCount(0);
+    setChameleonsRescued(0);
+    setSkillUsed(false);
+    setDoubleCoinBuff(false);
+    setActiveTool(null);
+    setSelectedCell(null);
+    setWinModal(false);
+    setLoseModal(false);
+    setTab('game');
+  };
+
+  // 檢查障礙物與匹配消除
+  const findMatches = (g) => {
+    const matched = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(false));
+    let found = false;
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE - 2; c++) {
+        const a = g[r][c], b = g[r][c + 1], d = g[r][c + 2];
+        if (a && b && d && a.type !== 'obstacle' && !a.isChameleon && a.type === b.type && a.type === d.type) {
+          matched[r][c] = matched[r][c + 1] = matched[r][c + 2] = true;
+          found = true;
+        }
+      }
+    }
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      for (let r = 0; r < BOARD_SIZE - 2; r++) {
+        const a = g[r][c], b = g[r + 1][c], d = g[r + 2][c];
+        if (a && b && d && a.type !== 'obstacle' && !a.isChameleon && a.type === b.type && a.type === d.type) {
+          matched[r][c] = matched[r + 1][c] = matched[r + 2][c] = true;
+          found = true;
+        }
+      }
+    }
+    return { matched, found };
+  };
+
+  // 重力下落 + 變色龍底部救援 + 新動物補位
+  const applyGravityAndRefill = (g, cfg, rescuedSoFar) => {
+    const next = g.map(row => row.map(cell => (cell ? { ...cell } : null)));
+    const dropMap = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+    let newlyRescued = 0;
+
+    // 檢查每一列最底部活動格是否有變色龍
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      let bottomR = -1;
+      for (let r = BOARD_SIZE - 1; r >= 0; r--) {
+        if (isCellActive(cfg.shape, r, c)) {
+          bottomR = r;
+          break;
+          }
+      }
+      if (bottomR !== -1 && next[bottomR][c] && next[bottomR][c].isChameleon) {
+        next[bottomR][c] = null;
+        newlyRescued++;
+        playSfx('win');
+      }
+    }
+
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      let writeR = BOARD_SIZE - 1;
+      while (writeR >= 0 && !isCellActive(cfg.shape, writeR, c)) writeR--;
+
+      for (let r = writeR; r >= 0; r--) {
+        if (!isCellActive(cfg.shape, r, c)) continue;
+        if (next[r][c] !== null) {
+          if (r !== writeR) {
+            next[writeR][c] = next[r][c];
+            next[r][c] = null;
+            dropMap[writeR][c] = writeR - r;
+          }
+          writeR--;
+          while (writeR >= 0 && !isCellActive(cfg.shape, writeR, c)) writeR--;
+        }
+      }
+
+      let emptyCount = 0;
+      for (let r = writeR; r >= 0; r--) {
+        if (isCellActive(cfg.shape, r, c)) emptyCount++;
+      }
+      let currentChameleons = 0;
+      next.forEach(row => row.forEach(cell => { if (cell && cell.isChameleon) currentChameleons++; }));
+
+      for (let r = writeR; r >= 0; r--) {
+        if (!isCellActive(cfg.shape, r, c)) continue;
+        if (cfg.chameleons > 0 && (rescuedSoFar + newlyRescued + currentChameleons) < cfg.chameleons && currentChameleons < 2 && c % 2 === 1) {
+          next[r][c] = { type: 'chameleon', emoji: '🦎', special: null, hp: 0, isChameleon: true };
+          currentChameleons++;
+        } else {
+          next[r][c] = randomAnimal();
+        }
+        dropMap[r][c] = emptyCount;
+      }
+    }
+
+    triggerDropAnim(dropMap);
+    return { next, newlyRescued };
+  };
+
+  const resolveBoard = (startGrid, lvl, curMoves, curCol, curCham, hasDouble) => {
+    const cfg = getLevelConfig(lvl);
+    let g = startGrid.map(row => row.map(cell => (cell ? { ...cell } : null)));
+    let totalCollected = curCol;
+    let totalRescued = curCham;
+
+    const stepCascade = () => {
+      const { matched, found } = findMatches(g);
+      if (!found) {
+        const grav = applyGravityAndRefill(g, cfg, totalRescued);
+        g = grav.next;
+        totalRescued += grav.newlyRescued;
+        setBoard(g);
+        setCollectedCount(totalCollected);
+        setChameleonsRescued(totalRescued);
+        checkEndCondition(g, cfg, curMoves, totalCollected, totalRescued, hasDouble);
+        return;
+      }
+
+      playSfx('pop');
+      const hitObs = new Set();
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          if (matched[r][c] && g[r][c]) {
+            if (cfg.collect && g[r][c].type === cfg.collect.id) totalCollected++;
+            if (g[r][c].special === 'bomb') {
+              triggerBombVisual(r, c);
+              for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                  const nr = r + dr, nc = c + dc;
+                  if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && g[nr][nc]) {
+                    if (g[nr][nc].type === 'obstacle') hitObs.add(`${nr},${nc}`);
+                    else if (!g[nr][nc].isChameleon) {
+                      if (cfg.collect && g[nr][nc].type === cfg.collect.id) totalCollected++;
+                      g[nr][nc] = null;
+                    }
+                  }
+                }
+              }
+            }
+            g[r][c] = null;
+            dirs.forEach(([dr, dc]) => {
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && g[nr][nc] && g[nr][nc].type === 'obstacle') {
+                hitObs.add(`${nr},${nc}`);
+              }
+            });
+          }
+        }
+      }
+
+      hitObs.forEach(key => {
+        const [or, oc] = key.split(',').map(Number);
+        const ob = g[or][oc];
+        if (ob && ob.type === 'obstacle') {
+          if (ob.hp === 3) playSfx('iron');
+          else if (ob.hp === 2) playSfx('stone');
+          else playSfx('wood');
+          ob.hp -= 1;
+          if (ob.hp <= 0) g[or][oc] = null;
+        }
+      });
+
+      const grav = applyGravityAndRefill(g, cfg, totalRescued);
+      g = grav.next;
+      totalRescued += grav.newlyRescued;
+      setBoard([...g]);
+      setCollectedCount(totalCollected);
+      setChameleonsRescued(totalRescued);
+      setTimeout(stepCascade, 260);
+    };
+
+    setTimeout(stepCascade, 120);
+  };
+
+  const checkEndCondition = (g, cfg, moves, col, cham, hasDouble) => {
+    let obsLeft = 0;
+    g.forEach(row => row.forEach(cell => { if (cell && cell.type === 'obstacle') obsLeft++; }));
+    const colDone = !cfg.collect || col >= cfg.collect.count;
+    const chamDone = cfg.chameleons === 0 || cham >= cfg.chameleons;
+
+    if (obsLeft === 0 && colDone && chamDone) {
+      playSfx('win');
+      const mult = (hasDouble ? 2 : 1) * (isVip ? 1.5 : 1);
+      const earned = Math.round((cfg.reward + moves * 10) * mult);
+      setLastReward(earned);
+      setCoins(prev => prev + earned);
+      if (cfg.level >= maxLevel) setMaxLevel(cfg.level + 1);
+      setWinModal(true);
+    } else if (moves <= 0) {
+      setLoseModal(true);
+    }
+  };
+  const attemptSwap = (r1, c1, r2, c2) => {
+    if (r2 < 0 || r2 >= BOARD_SIZE || c2 < 0 || c2 >= BOARD_SIZE) return;
+    const a = board[r1][c1], b = board[r2][c2];
+    if (!a || !b || a.type === 'obstacle' || b.type === 'obstacle') return;
+
+    const next = board.map(row => row.map(cell => (cell ? { ...cell } : null)));
+    next[r1][c1] = b;
+    next[r2][c2] = a;
+
+    if (a.special === 'rainbow' || b.special === 'rainbow') {
+      const targetType = a.special === 'rainbow' ? b.type : a.type;
+      triggerBombVisual(r2, c2);
+      next.forEach((row, rr) => row.forEach((cell, cc) => {
+        if (cell && (cell.type === targetType || cell.special === 'rainbow')) next[rr][cc] = null;
+      }));
+      const nm = movesLeft - 1;
+      setMovesLeft(nm);
+      setBoard(next);
+      resolveBoard(next, curLevel, nm, collectedCount, chameleonsRescued, doubleCoinBuff);
       return;
     }
 
-    if (isObs(cellVal)) return;
-    if (cellVal === BOMB) return triggerBombAt(r, c, true);
-
-    if (!sel) return setSel([r, c]);
-    const [sr, sc] = sel;
-    if (sr === r && sc === c) return setSel(null);
-    if (Math.abs(sr - r) + Math.abs(sc - c) !== 1) return setSel([r, c]);
-
-    const copy = board.map((row) => [...row]);
-    [copy[sr][sc], copy[r][c]] = [copy[r][c], copy[sr][sc]];
-    if (getMatches(copy).coords.length > 0) {
-      setBoard(copy);
-      setMoves((m) => m - 1);
+    const { found } = findMatches(next);
+    if (found) {
+      const nm = movesLeft - 1;
+      setMovesLeft(nm);
+      setBoard(next);
+      setSelectedCell(null);
+      resolveBoard(next, curLevel, nm, collectedCount, chameleonsRescued, doubleCoinBuff);
+    } else {
+      Vibration.vibrate(35);
+      setSelectedCell(null);
     }
-    setSel(null);
   };
 
-  const contactSupport = () => {
-    const email = 'winglok435@gmail.com';
-    const subject = encodeURIComponent('PetPop - Customer Support');
-    Linking.openURL(`mailto:${email}?subject=${subject}`).catch(() => {
-      Alert.alert('Support Email', email);
-    });
+  const handleCellPress = (r, c) => {
+    const cell = board[r][c];
+    if (!cell) return;
+    const cfg = getLevelConfig(curLevel);
+
+    if (activeTool) {
+      const next = board.map(row => row.map(x => (x ? { ...x } : null)));
+      if (activeTool === 'hammer' && items.hammer > 0) {
+        if (cell.type === 'obstacle') playSfx(cell.hp === 3 ? 'iron' : cell.hp === 2 ? 'stone' : 'wood');
+        else playSfx('pop');
+        next[r][c] = null;
+        setItems(p => ({ ...p, hammer: p.hammer - 1 }));
+      } else if (activeTool === 'bomb' && items.bomb > 0) {
+        triggerBombVisual(r, c);
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && next[nr][nc] && !next[nr][nc].isChameleon) {
+              next[nr][nc] = null;
+            }
+          }
+        }
+        setItems(p => ({ ...p, bomb: p.bomb - 1 }));
+      } else if (activeTool === 'rainbow' && items.rainbow > 0 && cell.type !== 'obstacle' && !cell.isChameleon) {
+        triggerBombVisual(r, c);
+        const t = cell.type;
+        next.forEach((row, rr) => row.forEach((x, cc) => { if (x && x.type === t) next[rr][cc] = null; }));
+        setItems(p => ({ ...p, rainbow: p.rainbow - 1 }));
+      }
+      setActiveTool(null);
+      const grav = applyGravityAndRefill(next, cfg, chameleonsRescued);
+      setBoard(grav.next);
+      resolveBoard(grav.next, curLevel, movesLeft, collectedCount, chameleonsRescued + grav.newlyRescued, doubleCoinBuff);
+      return;
+    }
+
+    if (!selectedCell) {
+      setSelectedCell({ r, c });
+    } else {
+      const dr = Math.abs(selectedCell.r - r);
+      const dc = Math.abs(selectedCell.c - c);
+      if (dr + dc === 1) attemptSwap(selectedCell.r, selectedCell.c, r, c);
+      else setSelectedCell({ r, c });
+    }
   };
-  return (
-    <SafeAreaView style={s.mainContainer}>
-      <View style={s.topHeader}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <TouchableOpacity style={s.miniAvatarBadge} onPress={() => setActiveTab('profile')}>
-            <Text style={{ fontSize: 22 }}>{avatar}</Text>
-          </TouchableOpacity>
-          <View>
-            <Text style={s.title}>{t.appName}</Text>
-            <Text style={s.sub}>{t.sub}</Text>
-          </View>
+
+  stateRef.current = { attemptSwap, activeTool };
+
+  const createCellPan = (r, c) =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gs) => !stateRef.current.activeTool && (Math.abs(gs.dx) > 14 || Math.abs(gs.dy) > 14),
+      onPanResponderRelease: (_, gs) => {
+        if (Math.abs(gs.dx) > Math.abs(gs.dy)) {
+          stateRef.current.attemptSwap(r, c, r, c + (gs.dx > 0 ? 1 : -1));
+        } else {
+          stateRef.current.attemptSwap(r, c, r + (gs.dy > 0 ? 1 : -1), c);
+        }
+      },
+    });
+
+  const triggerPetSkill = () => {
+    if (skillUsed) return;
+    const cfg = getLevelConfig(curLevel);
+    const next = board.map(row => row.map(x => (x ? { ...x } : null)));
+    setSkillUsed(true);
+    triggerBombVisual(3, 3);
+
+    if (equippedPet === 'dog') {
+      let smashed = 0;
+      for (let r = 0; r < BOARD_SIZE && smashed < 2; r++) {
+        for (let c = 0; c < BOARD_SIZE && smashed < 2; c++) {
+          if (next[r][c] && next[r][c].type === 'obstacle') { next[r][c] = null; smashed++; }
+        }
+      }
+    } else if (equippedPet === 'cat') {
+      const row = 3;
+      for (let c = 0; c < BOARD_SIZE; c++) if (next[row][c] && !next[row][c].isChameleon) next[row][c] = null;
+    } else if (equippedPet === 'rabbit') {
+      if (next[2][2] && !next[2][2].isChameleon) next[2][2].special = 'bomb';
+      if (next[4][4] && !next[4][4].isChameleon) next[4][4].special = 'bomb';
+    } else if (equippedPet === 'panda') {
+      for (let r = 2; r <= 4; r++) for (let c = 2; c <= 4; c++) if (next[r][c] && !next[r][c].isChameleon) next[r][c] = null;
+    } else if (equippedPet === 'fox') {
+      next.forEach((row, r) => row.forEach((x, c) => {
+        if (x && x.type !== 'obstacle' && !x.isChameleon && (r + c) % 2 === 0) {
+          next[r][c] = { type: 'dog', emoji: '🐶', special: null, hp: 0, isChameleon: false };
+        }
+      }));
+    } else if (equippedPet === 'frog') {
+      for (let r = 0; r < BOARD_SIZE; r++) if (next[r][3] && !next[r][3].isChameleon) next[r][3] = null;
+    } else if (equippedPet === 'pig') {
+      setDoubleCoinBuff(true);
+      Alert.alert('🐷 金豬聚財發動！', '本關過關金幣獎勵已翻倍（×2）！');
+    } else if (equippedPet === 'lion') {
+      next.forEach((row, r) => row.forEach((x, c) => {
+        if (x && x.type === 'obstacle') { x.hp -= 1; if (x.hp <= 0) next[r][c] = null; }
+      }));
+    } else if (equippedPet === 'penguin') {
+      setMovesLeft(m => m + 5);
+    } else if (equippedPet === 'koala') {
+      next.forEach((row, r) => row.forEach((x, c) => {
+        if (x && x.type !== 'obstacle' && !x.isChameleon) next[r][c] = randomAnimal();
+      }));
+      if (next[3][3]) next[3][3].special = 'rainbow';
+    } else if (equippedPet === 'tiger') {
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        if (next[i][i] && !next[i][i].isChameleon) next[i][i] = null;
+        if (next[i][BOARD_SIZE - 1 - i] && !next[i][BOARD_SIZE - 1 - i].isChameleon) next[i][BOARD_SIZE - 1 - i] = null;
+      }
+    } else if (equippedPet === 'unicorn') {
+      next.forEach((row, r) => row.forEach((x, c) => {
+        if (x && (x.type === 'cat' || x.type === 'frog')) next[r][c] = null;
+      }));
+      if (next[3][3] && !next[3][3].isChameleon) next[3][3].special = 'rainbow';
+    } else if (equippedPet === 'dragon') {
+      [2, 4].forEach(idx => {
+        for (let i = 0; i < BOARD_SIZE; i++) {
+          if (next[idx][i] && !next[idx][i].isChameleon) next[idx][i] = null;
+          if (next[i][idx] && !next[i][idx].isChameleon) next[i][idx] = null;
+        }
+      });
+    } else if (equippedPet === 'owl') {
+      let smashed = 0;
+      next.forEach((row, r) => row.forEach((x, c) => {
+        if (x && x.type === 'obstacle' && smashed < 4) { next[r][c] = null; smashed++; }
+      }));
+      setMovesLeft(m => m + 6);
+      if (next[3][3] && !next[3][3].isChameleon) next[3][3].special = 'bomb';
+    }
+
+    const grav = applyGravityAndRefill(next, cfg, chameleonsRescued);
+    setBoard(grav.next);
+    resolveBoard(grav.next, curLevel, movesLeft, collectedCount, chameleonsRescued + grav.newlyRescued, doubleCoinBuff);
+  };
+  const handleWatchAdNext = () => {
+    setAdPlaying(true);
+    setTimeout(() => {
+      setAdPlaying(false);
+      const pool = ['hammer', 'bomb', 'rainbow'];
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const names = { hammer: '小鎚子 +1', bomb: '超級炸彈 +1', rainbow: '彩虹球 +1' };
+      setItems(p => ({ ...p, [pick]: p[pick] + 1 }));
+      Alert.alert('🎁 廣告獎勵已發放！', `恭喜獲得：${names[pick]}，即將進入下一關！`);
+      startLevel(curLevel + 1);
+    }, 2200);
+  };
+
+  const curPetObj = PETS.find(p => p.id === equippedPet) || PETS[0];
+  const curSkinObj = curPetObj.skins.find(s => s.id === equippedSkins[equippedPet]);
+
+  const renderPetAvatar = (petObj, skinObj, size = 44) => (
+    <View style={[
+      styles.avatarCircle,
+      {
+        width: size, height: size, borderRadius: size / 2,
+        borderColor: skinObj ? skinObj.border : '#FF8A65',
+        backgroundColor: skinObj ? skinObj.bg : '#FFF3E0',
+      }
+    ]}>
+      <Text style={{ fontSize: size * 0.56 }}>{petObj.emoji}</Text>
+      {skinObj && (
+        <View style={styles.skinBadge}>
+          <Text style={{ fontSize: size * 0.28 }}>{skinObj.badge}</Text>
         </View>
-        <TouchableOpacity style={s.soundQuickBtn} onPress={() => { setBgmOn(!bgmOn); setSfxOn(!bgmOn); }}>
-          <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#FF7A59' }}>{bgmOn ? t.soundOn : t.soundOff}</Text>
+      )}
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.headerLeft} onPress={() => setTab('shop')}>
+          {renderPetAvatar(curPetObj, curSkinObj, 44)}
+          <View style={{ marginLeft: 10 }}>
+            <Text style={styles.appTitle}>碰碰消 {isVip ? '👑' : ''}</Text>
+            <Text style={styles.subTitle}>{curSkinObj ? curSkinObj.name : curPetObj.name}</Text>
+          </View>
         </TouchableOpacity>
+        <View style={styles.headerRight}>
+          <TouchableOpacity style={styles.coinPill} onPress={() => setTab('shop')}>
+            <Text style={styles.coinText}>🪙 {coins}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.musicBtn} onPress={toggleMusic}>
+            <Text style={styles.musicText}>{musicOn ? '🎵開' : '🔇關'}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {activeTab === 'game' && !inStage && (
-        <ScrollView style={s.tabPage} contentContainerStyle={{ alignItems: 'center', paddingBottom: 24 }}>
-          <View style={[s.card, { width: '100%', alignItems: 'center', backgroundColor: '#FFFDF9' }]}>
-            <Text style={s.pageTitle}>{t.mapTitle}</Text>
-            <Text style={s.pageSub}>{t.mapSub}</Text>
-            <View style={s.legendBar}>
-              <Text style={s.legendTxt}>🪵 1下</Text>
-              <Text style={s.legendTxt}>🪨 2下</Text>
-              <Text style={s.legendTxt}>🛡️ 3下</Text>
-            </View>
-            {MAP_STAGES.map((item) => {
-              const isUnlocked = item.stage <= unlockedLevel;
-              const isCurrent = item.stage === unlockedLevel;
-              const isCleared = item.stage < unlockedLevel;
-              return (
-                <View key={item.stage} style={{ alignItems: 'center', marginVertical: 8, transform: [{ translateX: item.offset }] }}>
-                  {isCurrent && (
-                    <Animated.View style={[s.mapAvatarTag, { transform: [{ scale: pulseAnim }] }]}>
-                      <Text style={{ fontSize: 22 }}>{avatar}</Text>
-                    </Animated.View>
-                  )}
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    disabled={!isUnlocked}
-                    style={[
-                      s.mapNode,
-                      isCleared && s.mapNodeCleared,
-                      isCurrent && s.mapNodeCurrent,
-                      !isUnlocked && s.mapNodeLocked,
-                    ]}
-                    onPress={() => openStage(item.stage)}
-                  >
-                    <Text style={{ fontSize: 12 }}>{item.zone}</Text>
-                    <Text style={{ color: isUnlocked ? '#FFF' : '#999', fontWeight: 'bold', fontSize: 16 }}>
-                      {isUnlocked ? item.stage : '🔒'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
+      {tab === 'map' && (
+        <ScrollView style={styles.mapBg} contentContainerStyle={{ paddingBottom: 40 }}>
+          <View style={styles.skyBanner}>
+            <Text style={styles.cloudDeco}>☁️      🌤️      ☁️</Text>
+            <Text style={styles.mapHeaderTitle}>🗺️ 萌寵奇幻冒險地圖</Text>
+            <Text style={styles.mapHeaderSub}>異形棋盤 • 護送變色龍 • 收集萌寵</Text>
           </View>
-        </ScrollView>
-      )}
+          {Array.from({ length: Math.max(12, maxLevel + 3) }, (_, idx) => {
+            const lvl = idx + 1;
+            const cfg = getLevelConfig(lvl);
+            const unlocked = lvl <= maxLevel;
+            const isCurrent = lvl === maxLevel;
+            const offset = Math.sin(idx * 1.1) * 75;
+            const zoneBg = cfg.theme === 'forest' ? '#E8F5E9' : cfg.theme === 'beach' ? '#FFF8E1' : '#E1F5FE';
+            const zoneDeco = cfg.theme === 'forest' ? '🌲   🌸   🍄' : cfg.theme === 'beach' ? '🌴   🐚   🌊' : '⛄   ❄️   🏔️';
 
-      {activeTab === 'game' && inStage && (
-        <View style={s.gameArea}>
-          <View style={s.bar}>
-            <TouchableOpacity style={s.backMapBtn} onPress={() => setInStage(false)}>
-              <Text style={{ color: '#FF7A59', fontWeight: 'bold', fontSize: 12 }}>{t.backMap}</Text>
-            </TouchableOpacity>
-            <View style={s.stat}>
-              <Text style={s.lbl}>{t.levelLbl}</Text>
-              <Text style={s.val}>{t.levelVal(playingLevel)}</Text>
-            </View>
-            <View style={s.stat}>
-              <Text style={s.lbl}>{t.obsLbl}</Text>
-              <Text style={[s.val, { color: '#D9480F' }]}>🧱 {remObs}</Text>
-            </View>
-            <View style={s.stat}>
-              <Text style={s.lbl}>{t.movesLbl}</Text>
-              <Text style={[s.val, { color: moves <= 5 ? '#E53E3E' : '#FF7A59' }]}>{moves}</Text>
-            </View>
-          </View>
-
-          <View style={{ height: 24, justifyContent: 'center' }}>
-            {activeTool ? (
-              <Text style={s.toolTip}>{t.toolTip(t[activeTool])}</Text>
-            ) : fxText ? (
-              <Text style={s.combo}>{fxText}</Text>
-            ) : null}
-          </View>
-<Animated.View style={[s.board, { transform: [{ scale: boardScale }] }]}>
-            {board.map((row, r) => (
-              <View key={r} style={{ flexDirection: 'row' }}>
-                {row.map((cell, c) => {
-                  const active = sel && sel[0] === r && sel[1] === c;
-                  const isBomb = cell === BOMB;
-                  const obs = isObs(cell);
-                  const isFlash = flashKeys.has(`${r},${c}`);
-                  return (
-                    <TouchableOpacity
-                      key={`${r}-${c}`}
-                      activeOpacity={0.75}
-                      style={[
-                        s.cell,
-                        active && s.activeCell,
-                        isBomb && s.bombCell,
-                        cell === 'OBS_1' && s.woodCell,
-                        cell === 'OBS_2' && s.stoneCell,
-                        cell === 'OBS_3' && s.ironCell,
-                        isFlash && s.flashCell,
-                      ]}
-                      onPress={() => tap(r, c)}
-                    >
-                      <Text style={{ fontSize: CELL * 0.6 }}>{obs ? obsIcon(cell) : cell}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            ))}
-          </Animated.View>
-
-          <View style={s.toolBar}>
-            <TouchableOpacity style={[s.toolBtn, activeTool === 'hammer' && s.toolBtnActive]} onPress={() => selectTool('hammer')}>
-              <Text style={s.toolIcon}>🔨</Text>
-              <Text style={s.toolName}>{t.hammer} ({items.hammer})</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[s.toolBtn, activeTool === 'bomb' && s.toolBtnActive]} onPress={() => selectTool('bomb')}>
-              <Text style={s.toolIcon}>💣</Text>
-              <Text style={s.toolName}>{t.bomb} ({items.bomb})</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[s.toolBtn, activeTool === 'rainbow' && s.toolBtnActive]} onPress={() => selectTool('rainbow')}>
-              <Text style={s.toolIcon}>🌈</Text>
-              <Text style={s.toolName}>{t.rainbow} ({items.rainbow})</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      {activeTab === 'checkin' && (
-        <ScrollView style={s.tabPage}>
-          <View style={s.card}>
-            <Text style={s.pageTitle}>{t.checkinTitle}</Text>
-            <Text style={s.pageSub}>{t.checkinSub(claimedDays.length)}</Text>
-            <View style={s.gridWrap}>
-              {DAILY_REWARDS.map((item) => {
-                const isDone = claimedDays.includes(item.day);
-                const isCurrent = item.day === nextSignDay && canClaimToday;
-                return (
-                  <View key={item.day} style={[s.dayCell, item.big && s.dayCellBig, isCurrent && s.dayCellCurrent, isDone && s.dayCellDone]}>
-                    <Text style={{ fontSize: 10, color: '#888', fontWeight: 'bold' }}>{t.dayPrefix(item.day)}</Text>
-                    <Text style={{ fontSize: 18, marginVertical: 2 }}>{isDone ? '✅' : item.icon}</Text>
-                    <Text style={{ fontSize: 9, color: '#555', fontWeight: 'bold' }}>{lang === 'zh' ? item.labelZh : item.labelEn}</Text>
-                  </View>
-                );
-              })}
-            </View>
-            <TouchableOpacity
-              style={[s.primaryBtn, { backgroundColor: canClaimToday ? '#FF7A59' : '#CCC', marginTop: 10 }]}
-              onPress={claimDailyReward}
-            >
-              <Text style={s.primaryBtnTxt}>{canClaimToday ? t.claimBtn(nextSignDay) : t.claimedBtn}</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      )}
-
-      {activeTab === 'shop' && (
-        <ScrollView style={s.tabPage}>
-          <View style={s.card}>
-            <Text style={s.pageTitle}>{t.shopTitle}</Text>
-            <Text style={s.pageSub}>{t.shopSub(items.hammer, items.bomb, items.rainbow)}</Text>
-            {SHOP_PACKS.map((pack) => (
-              <TouchableOpacity key={pack.id} style={s.packRow} onPress={() => buyPack(pack)}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: 'bold', fontSize: 16, color: '#333' }}>{lang === 'zh' ? pack.titleZh : pack.titleEn}</Text>
-                  <Text style={{ fontSize: 12, color: '#666', marginTop: 3 }}>{pack.desc}</Text>
-                </View>
-                <View style={s.priceTag}>
-                  <Text style={{ color: '#FFF', fontWeight: 'bold', fontSize: 15 }}>HK${pack.price}</Text>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </ScrollView>
-      )}
-
-      {activeTab === 'profile' && (
-        <ScrollView style={s.tabPage}>
-          <View style={s.card}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-              <View style={s.bigAvatarCircle}>
-                <Text style={{ fontSize: 34 }}>{avatar}</Text>
-              </View>
-              <View style={{ marginLeft: 12 }}>
-                <Text style={s.pageTitle}>{t.profileTitle}</Text>
-                <Text style={{ fontSize: 12, color: '#888', fontWeight: 'bold' }}>ID: {myId}</Text>
-              </View>
-            </View>
-
-            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#666', marginBottom: 8 }}>{t.avatarTitle}</Text>
-            <View style={s.avatarGrid}>
-              {AVATARS.map((av) => {
-                const selectedAv = avatar === av;
-                return (
-                  <TouchableOpacity
-                    key={av}
-                    style={[s.avatarChoice, selectedAv && s.avatarChoiceActive]}
-                    onPress={() => { setAvatar(av); triggerFeedback('pop'); }}
-                  >
-                    <Text style={{ fontSize: 22 }}>{av}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <View style={s.profileStatsRow}>
-              <View style={s.pStatBox}>
-                <Text style={s.pStatNum}>{t.levelVal(unlockedLevel)}</Text>
-                <Text style={s.pStatLbl}>{t.maxLvl}</Text>
-              </View>
-              <View style={s.pStatBox}>
-                <Text style={s.pStatNum}>{totalScore}</Text>
-                <Text style={s.pStatLbl}>{t.totScore}</Text>
-              </View>
-              <View style={s.pStatBox}>
-                <Text style={s.pStatNum}>{t.daysUnit(claimedDays.length)}</Text>
-                <Text style={s.pStatLbl}>{t.signDays}</Text>
-              </View>
-            </View>
-          </View>
-<View style={s.card}>
-            <Text style={s.pageTitle}>{t.friendsTitle(friends.length)}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-              <TextInput
-                style={s.friendInput}
-                placeholder={t.friendPlaceholder}
-                value={friendInput}
-                onChangeText={setFriendInput}
-              />
-              <TouchableOpacity style={s.addFriendBtn} onPress={addFriend}>
-                <Text style={{ color: '#FFF', fontWeight: 'bold', fontSize: 13 }}>{t.addBtn}</Text>
-              </TouchableOpacity>
-            </View>
-            {friends.map((f) => (
-              <View key={f.id} style={s.friendRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: 'bold', color: '#333', fontSize: 14 }}>{f.name}</Text>
-                  <Text style={{ fontSize: 11, color: '#888' }}>{t.friendProg(f.level, f.score)}</Text>
-                </View>
+            return (
+              <View key={lvl} style={[styles.mapRow, { backgroundColor: zoneBg }]}>
+                <Text style={styles.zoneDecoText}>{zoneDeco}</Text>
+                {idx > 0 && <Text style={styles.pathFootprints}>🐾  🐾</Text>}
                 <TouchableOpacity
-                  style={[s.giftBtn, f.gifted && { backgroundColor: '#CBD5E0' }]}
-                  disabled={f.gifted}
-                  onPress={() => sendFriendGift(f.id)}
+                  disabled={!unlocked}
+                  onPress={() => startLevel(lvl)}
+                  style={[
+                    styles.levelNode,
+                    { transform: [{ translateX: offset }] },
+                    isCurrent ? styles.nodeCurrent : unlocked ? styles.nodeCleared : styles.nodeLocked
+                  ]}
                 >
-                  <Text style={{ color: '#FFF', fontWeight: 'bold', fontSize: 12 }}>{f.gifted ? t.giftedBtn : t.giftBtn}</Text>
+                  <Text style={styles.nodeNum}>{unlocked ? lvl : '🔒'}</Text>
+                  <Text style={styles.nodeTag}>{cfg.title}</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {tab === 'game' && (() => {
+        const cfg = getLevelConfig(curLevel);
+        let obsCount = 0;
+        board.forEach(r => r.forEach(c => { if (c && c.type === 'obstacle') obsCount++; }));
+
+        return (
+          <View style={styles.gameContainer}>
+            <View style={styles.missionBar}>
+              <View style={styles.missionItem}>
+                <Text style={styles.missionLabel}>步數</Text>
+                <Text style={styles.missionVal}>{movesLeft}</Text>
+              </View>
+              <View style={styles.missionItem}>
+                <Text style={styles.missionLabel}>障礙</Text>
+                <Text style={styles.missionVal}>🧱 {obsCount}</Text>
+              </View>
+              {cfg.collect && (
+                <View style={styles.missionItem}>
+                  <Text style={styles.missionLabel}>收集</Text>
+                  <Text style={styles.missionVal}>{cfg.collect.emoji} {collectedCount}/{cfg.collect.count}</Text>
+                </View>
+              )}
+              {cfg.chameleons > 0 && (
+                <View style={styles.missionItem}>
+                  <Text style={styles.missionLabel}>護送</Text>
+                  <Text style={styles.missionVal}>🦎 {chameleonsRescued}/{cfg.chameleons}</Text>
+                </View>
+              )}
+              <TouchableOpacity
+                disabled={skillUsed}
+                onPress={triggerPetSkill}
+                style={[styles.skillBtn, skillUsed && styles.skillBtnUsed]}
+              >
+                <Text style={styles.skillBtnText}>{skillUsed ? '已發動' : `⚡${curPetObj.skillName}`}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Animated.View style={[styles.boardWrap, { transform: [{ translateX: shakeAnim }] }]}>
+              {board.map((row, r) => (
+                <View key={r} style={styles.boardRow}>
+                  {row.map((cell, c) => {
+                    if (!cell) {
+                      return <View key={c} style={{ width: CELL_SIZE, height: CELL_SIZE, margin: 2 }} />;
+                    }
+                    const pan = createCellPan(r, c);
+                    const isSel = selectedCell && selectedCell.r === r && selectedCell.c === c;
+                    const isBottom = r === BOARD_SIZE - 1 || !isCellActive(cfg.shape, r + 1, c);
+
+                    return (
+                      <Animated.View
+                        key={c}
+                        {...pan.panHandlers}
+                        style={{ transform: [{ translateY: dropAnims[r][c] }] }}
+                      >
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={() => handleCellPress(r, c)}
+                          style={[
+                            styles.cell,
+                            { width: CELL_SIZE, height: CELL_SIZE },
+                            isSel && styles.cellSelected,
+                            cell.type === 'obstacle' && (cell.hp === 3 ? styles.obsIron : cell.hp === 2 ? styles.obsStone : styles.obsWood),
+                            cell.isChameleon && styles.cellChameleon
+                          ]}
+                        >
+                          {cell.type === 'obstacle' ? (
+                            <Text style={styles.obsText}>{cell.hp === 3 ? '🛡️3' : cell.hp === 2 ? '🪨2' : '🪵1'}</Text>
+                          ) : (
+                            <Text style={{ fontSize: CELL_SIZE * 0.58 }}>
+                              {cell.special === 'bomb' ? '💣' : cell.special === 'rainbow' ? '🌈' : cell.emoji}
+                            </Text>
+                          )}
+                          {cfg.chameleons > 0 && isBottom && <Text style={styles.exitArrow}>⬇️</Text>}
+                        </TouchableOpacity>
+                      </Animated.View>
+                    );
+                  })}
+                </View>
+              ))}
+
+              {blastPos && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.blastOverlay,
+                    {
+                      top: blastPos.r * (CELL_SIZE + 4) - 20,
+                      left: blastPos.c * (CELL_SIZE + 4) - 20,
+                      transform: [{ scale: blastScale }],
+                    }
+                  ]}
+                >
+                  <Text style={{ fontSize: 68 }}>💥</Text>
+                </Animated.View>
+              )}
+            </Animated.View>
+
+            <View style={styles.toolBar}>
+              <TouchableOpacity
+                style={[styles.toolBtn, activeTool === 'hammer' && styles.toolActive]}
+                onPress={() => setActiveTool(activeTool === 'hammer' ? null : 'hammer')}
+              >
+                <Text style={styles.toolEmoji}>🔨</Text>
+                <Text style={styles.toolCount}>小鎚 ({items.hammer})</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.toolBtn, activeTool === 'bomb' && styles.toolActive]}
+                onPress={() => setActiveTool(activeTool === 'bomb' ? null : 'bomb')}
+              >
+                <Text style={styles.toolEmoji}>💣</Text>
+                <Text style={styles.toolCount}>炸彈 ({items.bomb})</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.toolBtn, activeTool === 'rainbow' && styles.toolActive]}
+                onPress={() => setActiveTool(activeTool === 'rainbow' ? null : 'rainbow')}
+              >
+                <Text style={styles.toolEmoji}>🌈</Text>
+                <Text style={styles.toolCount}>彩虹球 ({items.rainbow})</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.exitBtn} onPress={() => setTab('map')}>
+                <Text style={styles.exitBtnText}>返回地圖</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        );
+{tab === 'checkin' && (
+        <ScrollView style={styles.pageScroll}>
+          <Text style={styles.sectionTitle}>📅 每日七天登入獎勵</Text>
+          {[1, 2, 3, 4, 5, 6, 7].map(day => {
+            const done = checkedDays.includes(day);
+            const reward = day * 100;
+            return (
+              <View key={day} style={styles.cardRow}>
+                <Text style={styles.cardTitle}>第 {day} 天簽到 — 🪙 {reward} 金幣</Text>
+                <TouchableOpacity
+                  disabled={done}
+                  style={[styles.greenBtn, done && { backgroundColor: '#BDBDBD' }]}
+                  onPress={() => {
+                    setCheckedDays([...checkedDays, day]);
+                    setCoins(c => c + reward);
+                    playSfx('win');
+                  }}
+                >
+                  <Text style={styles.btnWhiteText}>{done ? '已領取' : '領取'}</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {tab === 'shop' && (
+        <ScrollView style={styles.pageScroll} contentContainerStyle={{ paddingBottom: 40 }}>
+          <Text style={styles.sectionTitle}>🪙 金幣充值中心（港幣 HK$）</Text>
+          <View style={styles.packGrid}>
+            {COIN_PACKS.map(pk => (
+              <View key={pk.id} style={[styles.packCard, pk.best && styles.packBest]}>
+                <Text style={styles.packTag}>{pk.tag}</Text>
+                <Text style={styles.packCoins}>🪙 {pk.total}</Text>
+                {pk.bonus > 0 && <Text style={styles.packBonus}>含加贈 +{pk.bonus}</Text>}
+                <TouchableOpacity
+                  style={styles.hkdBtn}
+                  onPress={() => {
+                    Alert.alert(
+                      '確認儲值',
+                      `是否花費 HK$ ${pk.hkd}.00 購買 ${pk.total} 金幣？`,
+                      [
+                        { text: '取消', style: 'cancel' },
+                        {
+                          text: '確認購買',
+                          onPress: () => {
+                            setCoins(c => c + pk.total);
+                            playSfx('win');
+                          }
+                        }
+                      ]
+                    );
+                  }}
+                >
+                  <Text style={styles.btnWhiteText}>HK$ {pk.hkd}.00</Text>
                 </TouchableOpacity>
               </View>
             ))}
           </View>
 
-          <View style={s.card}>
-            <Text style={s.pageTitle}>{t.settingsTitle}</Text>
-            <View style={s.settingRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: 'bold', color: '#333' }}>{t.langTitle}</Text>
-                <Text style={{ fontSize: 11, color: '#888' }}>{t.langSub}</Text>
-              </View>
-              <TouchableOpacity style={[s.togglePill, { backgroundColor: '#3182CE' }]} onPress={() => setLang(lang === 'zh' ? 'en' : 'zh')}>
-                <Text style={{ color: '#FFF', fontWeight: 'bold', fontSize: 12 }}>{lang === 'zh' ? 'English' : '繁體中文'}</Text>
-              </TouchableOpacity>
+          <Text style={styles.sectionTitle}>👑 VIP 尊享特權</Text>
+          <View style={styles.cardRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>永久至尊 VIP 會員</Text>
+              <Text style={styles.cardSub}>過關金幣永遠 ×1.5 倍 ＋ 贈送 1,500 金幣</Text>
             </View>
-            <View style={s.settingRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: 'bold', color: '#333' }}>{t.bgmTitle}</Text>
-                <Text style={{ fontSize: 11, color: '#888' }}>{t.bgmSub}</Text>
-              </View>
-              <TouchableOpacity style={[s.togglePill, bgmOn ? s.toggleOn : s.toggleOff]} onPress={() => setBgmOn(!bgmOn)}>
-                <Text style={{ color: '#FFF', fontWeight: 'bold', fontSize: 12 }}>{bgmOn ? t.on : t.off}</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={[s.settingRow, { borderBottomWidth: 0 }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: 'bold', color: '#333' }}>{t.sfxTitle}</Text>
-                <Text style={{ fontSize: 11, color: '#888' }}>{t.sfxSub}</Text>
-              </View>
-              <TouchableOpacity style={[s.togglePill, sfxOn ? s.toggleOn : s.toggleOff]} onPress={() => setSfxOn(!sfxOn)}>
-                <Text style={{ color: '#FFF', fontWeight: 'bold', fontSize: 12 }}>{sfxOn ? t.on : t.off}</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              disabled={isVip}
+              style={[styles.greenBtn, isVip && { backgroundColor: '#BDBDBD' }]}
+              onPress={() => {
+                setIsVip(true);
+                setCoins(c => c + 1500);
+                playSfx('win');
+              }}
+            >
+              <Text style={styles.btnWhiteText}>{isVip ? '已開通' : 'HK$ 68 開通'}</Text>
+            </TouchableOpacity>
           </View>
+
+          <Text style={styles.sectionTitle}>🐾 14 種萌寵招募與主題皮膚（點擊展開皮膚）</Text>
+          {PETS.map(pet => {
+            const owned = unlockedPets.includes(pet.id);
+            const isEq = equippedPet === pet.id;
+            const expanded = expandedPetId === pet.id;
+            const eqSkin = pet.skins.find(s => s.id === equippedSkins[pet.id]);
+
+            return (
+              <View key={pet.id} style={styles.petCard}>
+                <TouchableOpacity
+                  style={styles.petCardTop}
+                  onPress={() => setExpandedPetId(expanded ? null : pet.id)}
+                >
+                  {renderPetAvatar(pet, eqSkin, 52)}
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={styles.cardTitle}>
+                      {pet.name} <Text style={styles.tierBadge}>[{pet.tier}]</Text>
+                    </Text>
+                    <Text style={styles.skillLabel}>⚡ {pet.skillName}：{pet.skillDesc}</Text>
+                    <Text style={styles.skinHint}>👗 點擊查看 {pet.skins.length} 款專屬皮膚 ▾</Text>
+                  </View>
+                  {owned ? (
+                    <TouchableOpacity
+                      style={[styles.greenBtn, isEq && { backgroundColor: '#FF8A65' }]}
+                      onPress={() => setEquippedPet(pet.id)}
+                    >
+                      <Text style={styles.btnWhiteText}>{isEq ? '出戰中' : '出戰'}</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.buyCoinBtn}
+                      onPress={() => {
+                        if (coins < pet.price) return Alert.alert('金幣不足', `需要 ${pet.price} 金幣，可透過闖關或上方儲值獲得！`);
+                        setCoins(c => c - pet.price);
+                        setUnlockedPets([...unlockedPets, pet.id]);
+                        setEquippedPet(pet.id);
+                        playSfx('win');
+                      }}
+                    >
+                      <Text style={styles.btnWhiteText}>🪙 {pet.price}</Text>
+                    </TouchableOpacity>
+                  )}
+                </TouchableOpacity>
+
+                {expanded && (
+                  <View style={styles.skinBox}>
+                    <TouchableOpacity
+                      style={styles.skinRow}
+                      onPress={() => setEquippedSkins({ ...equippedSkins, [pet.id]: null })}
+                    >
+                      <Text style={styles.skinTitle}>✨ 經典原版造型</Text>
+                      <Text style={styles.skinStatus}>{!equippedSkins[pet.id] ? '✅ 穿戴中' : '點擊切換'}</Text>
+                    </TouchableOpacity>
+                    {pet.skins.map(sk => {
+                      const skinOwned = unlockedSkins.includes(sk.id);
+                      const skinEq = equippedSkins[pet.id] === sk.id;
+                      return (
+                        <View key={sk.id} style={styles.skinRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.skinTitle}>{sk.badge} {sk.name}</Text>
+                            <Text style={styles.cardSub}>{sk.desc}</Text>
+                          </View>
+                          {skinOwned ? (
+                            <TouchableOpacity
+                              style={[styles.greenBtn, skinEq && { backgroundColor: '#8E24AA' }]}
+                              onPress={() => setEquippedSkins({ ...equippedSkins, [pet.id]: sk.id })}
+                            >
+                              <Text style={styles.btnWhiteText}>{skinEq ? '穿戴中' : '換裝'}</Text>
+                            </TouchableOpacity>
+                          ) : (
+                            <TouchableOpacity
+                              style={styles.buyCoinBtn}
+                              onPress={() => {
+                                if (!owned) return Alert.alert('請先解鎖角色', `必須先招募「${pet.name}」才能購買其皮膚！`);
+                                if (coins < sk.price) return Alert.alert('金幣不足', `購買此皮膚需要 ${sk.price} 金幣！`);
+                                setCoins(c => c - sk.price);
+                                setUnlockedSkins([...unlockedSkins, sk.id]);
+                                setEquippedSkins({ ...equippedSkins, [pet.id]: sk.id });
+                                playSfx('win');
+                              }}
+                            >
+                              <Text style={styles.btnWhiteText}>🪙 {sk.price}</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            );
+          })}
         </ScrollView>
       )}
-
-      {activeTab === 'support' && (
-        <ScrollView style={s.tabPage}>
-          <View style={s.card}>
-            <Text style={s.pageTitle}>{t.guideTitle}</Text>
-            <Text style={s.guideText}>{t.g1}</Text>
-            <Text style={s.guideText}>{t.g2}</Text>
-            <Text style={s.guideText}>{t.g3}</Text>
-          </View>
-          <View style={s.card}>
-            <Text style={s.pageTitle}>{t.supportTitle}</Text>
-            <Text style={{ fontSize: 13, color: '#666', marginBottom: 14, lineHeight: 20 }}>{t.supportDesc}</Text>
-            <TouchableOpacity style={s.primaryBtn} onPress={contactSupport}>
-              <Text style={s.primaryBtnTxt}>{t.contactBtn}</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
+      })()}
+{tab === 'profile' && (
+        <View style={styles.pageScroll}>
+          <Text style={styles.sectionTitle}>👤 玩家檔案總覽</Text>
+          <View style={styles.cardRow}><Text style={styles.cardTitle}>目前最高闖關進度：第 {maxLevel} 關</Text></View>
+          <View style={styles.cardRow}><Text style={styles.cardTitle}>已解鎖萌寵數量：{unlockedPets.length} / 14 隻</Text></View>
+          <View style={styles.cardRow}><Text style={styles.cardTitle}>已收集主題皮膚：{unlockedSkins.length} / 25 款</Text></View>
+          <View style={styles.cardRow}><Text style={styles.cardTitle}>會員狀態：{isVip ? '👑 至尊 VIP 會員' : '普通冒險家'}</Text></View>
+        </View>
       )}
 
-      <View style={s.bottomNav}>
-        {[
-          { key: 'game', icon: '🎮', label: t.tabGame },
-          { key: 'checkin', icon: '📅', label: t.tabCheckin, dot: canClaimToday },
-          { key: 'shop', icon: '🛒', label: t.tabShop },
-          { key: 'profile', icon: '👤', label: t.tabProfile },
-          { key: 'support', icon: '📧', label: t.tabSupport },
-        ].map((tab) => {
-          const focused = activeTab === tab.key;
-          return (
-            <TouchableOpacity key={tab.key} style={s.navItem} onPress={() => setActiveTab(tab.key)}>
-              <View style={{ position: 'relative' }}>
-                <Text style={{ fontSize: 21 }}>{tab.icon}</Text>
-                {tab.dot && <View style={s.redDot} />}
-              </View>
-              <Text style={{ fontSize: 11, marginTop: 2, fontWeight: focused ? 'bold' : 'normal', color: focused ? '#FF7A59' : '#888' }}>
-                {tab.label}
-              </Text>
+      {tab === 'support' && (
+        <View style={styles.pageScroll}>
+          <Text style={styles.sectionTitle}>✉️ 遊戲玩法與客服說明</Text>
+          <View style={styles.cardRow}>
+            <Text style={styles.cardSub}>
+              • 手指按住動物上下左右滑動即可交換位置。{'\n'}
+              • 關卡中點擊右上角技能按鈕，每關可發動 1 次出戰動物大招。{'\n'}
+              • 變色龍 🦎 需消除下方阻礙使其一路跌落至綠色箭頭底部即可解鎖。{'\n'}
+              • 如有任何問題或建議，歡迎聯絡客服電郵：support@winglokgame.com
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {tab !== 'game' && (
+        <View style={styles.bottomNav}>
+          {[
+            { k: 'map', icon: '🎮', label: '關卡' },
+            { k: 'checkin', icon: '📅', label: '簽到' },
+            { k: 'shop', icon: '🛒', label: '商店' },
+            { k: 'profile', icon: '👤', label: '個人' },
+            { k: 'support', icon: '✉️', label: '客服' },
+          ].map(n => (
+            <TouchableOpacity key={n.k} style={styles.navItem} onPress={() => setTab(n.k)}>
+              <Text style={{ fontSize: 22 }}>{n.icon}</Text>
+              <Text style={[styles.navText, tab === n.k && styles.navTextActive]}>{n.label}</Text>
             </TouchableOpacity>
-          );
-        })}
-      </View>
-<Modal visible={preGameModal} transparent animationType="fade">
-        <View style={s.modalBg}>
-          <View style={s.modalCard}>
-            <Text style={s.modalTitle}>{t.preTitle(playingLevel)}</Text>
-            <Text style={s.modalDesc}>{t.preDesc}</Text>
-            <TouchableOpacity style={s.primaryBtn} onPress={() => watchAd('pre_bombs')}>
-              <Text style={s.primaryBtnTxt}>{t.adBombs}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.primaryBtn} onPress={() => watchAd('pre_rainbow')}>
-              <Text style={s.primaryBtnTxt}>{t.adRainbow}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.primaryBtn} onPress={() => watchAd('pre_moves')}>
-              <Text style={s.primaryBtnTxt}>{t.adMoves}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.skipBtn} onPress={() => { setMoves(22); setBoard(makeBoard(playingLevel, 0)); setPreGameModal(false); }}>
-              <Text style={{ color: '#888', fontWeight: 'bold' }}>{t.skipPre}</Text>
-            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      <Modal visible={starterModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>🎁 歡迎來到碰碰消！</Text>
+            <Text style={styles.modalSub}>請免費挑選 1 隻初始夥伴陪你闖關（其餘之後可在商店解鎖）：</Text>
+            {PETS.filter(p => p.starter).map(p => (
+              <TouchableOpacity
+                key={p.id}
+                style={styles.starterChoice}
+                onPress={() => {
+                  setUnlockedPets([p.id]);
+                  setEquippedPet(p.id);
+                  setStarterModal(false);
+                  playSfx('win');
+                }}
+              >
+                <Text style={{ fontSize: 34 }}>{p.emoji}</Text>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.cardTitle}>{p.name}（免費領取）</Text>
+                  <Text style={styles.cardSub}>{p.skillName}：{p.skillDesc}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
       </Modal>
 
-      <Modal visible={reviveModal} transparent animationType="fade">
-        <View style={s.modalBg}>
-          <View style={s.modalCard}>
-            <Text style={s.modalTitle}>{t.reviveTitle}</Text>
-            <Text style={s.modalDesc}>{t.reviveDesc(remObs)}</Text>
-            <TouchableOpacity style={[s.primaryBtn, { backgroundColor: '#38A169' }]} onPress={() => watchAd('revive')}>
-              <Text style={s.primaryBtnTxt}>{t.adRevive}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.skipBtn} onPress={() => { setReviveModal(false); setInStage(false); }}>
-              <Text style={{ color: '#888' }}>{t.giveUp}</Text>
-            </TouchableOpacity>
+      <Modal visible={winModal} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>🎉 第 {curLevel} 關闖關成功！</Text>
+            <Text style={styles.rewardHighlight}>獲得獎勵：🪙 +{lastReward} 金幣</Text>
+            {adPlaying ? (
+              <Text style={styles.adLoading}>🎬 正在播放獎勵廣告，請稍候...</Text>
+            ) : (
+              <>
+                <TouchableOpacity style={styles.adGoldBtn} onPress={handleWatchAdNext}>
+                  <Text style={styles.btnWhiteText}>🎬 看廣告領隨機道具 ＋ 進入下一關</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.nextGreenBtn} onPress={() => startLevel(curLevel + 1)}>
+                  <Text style={styles.btnWhiteText}>▶️ 直接進入下一關</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.cancelGrayBtn} onPress={() => { setWinModal(false); setTab('map'); }}>
+                  <Text style={styles.cancelText}>✖️ 取消（返回地圖）</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </View>
       </Modal>
 
-      <Modal visible={winModal} transparent animationType="fade">
-        <View style={s.modalBg}>
-          <View style={s.modalCard}>
-            <Text style={s.modalTitle}>{t.winTitle(playingLevel)}</Text>
-            <Text style={s.modalDesc}>{t.winDesc(score)}</Text>
-            <TouchableOpacity style={s.primaryBtn} onPress={() => { setWinModal(false); openStage(playingLevel + 1); }}>
-              <Text style={s.primaryBtnTxt}>{t.nextLvlBtn(playingLevel + 1)}</Text>
+      <Modal visible={loseModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>😢 步數用完了！</Text>
+            <Text style={styles.modalSub}>差一點就過關了，要重新挑戰嗎？</Text>
+            <TouchableOpacity style={styles.nextGreenBtn} onPress={() => startLevel(curLevel)}>
+              <Text style={styles.btnWhiteText}>🔄 重新挑戰本關</Text>
             </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal visible={adState.visible} transparent animationType="fade">
-        <View style={s.modalBg}>
-          <View style={[s.modalCard, { backgroundColor: '#222' }]}>
-            <Text style={{ color: '#FFF', fontSize: 18, fontWeight: 'bold', marginBottom: 8 }}>{t.adPlaying}</Text>
-            <Text style={{ color: '#FFD700', fontSize: 15 }}>{t.adSec(adState.sec)}</Text>
+            <TouchableOpacity style={styles.cancelGrayBtn} onPress={() => { setLoseModal(false); setTab('map'); }}>
+              <Text style={styles.cancelText}>返回地圖</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -1005,77 +1296,63 @@ export default function App() {
   );
 }
 
-const s = StyleSheet.create({
-  mainContainer: { flex: 1, backgroundColor: '#FFF9F2', paddingTop: 42 },
-  topHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#FFE8D6' },
-  miniAvatarBadge: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFE8D6', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#FF7A59' },
-  title: { fontSize: 22, fontWeight: 'bold', color: '#FF7A59' },
-  sub: { fontSize: 11, color: '#9C7A65' },
-  soundQuickBtn: { backgroundColor: '#FFF', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: '#FFD8C7' },
-  legendBar: { flexDirection: 'row', gap: 14, backgroundColor: '#FFF0E5', paddingHorizontal: 16, paddingVertical: 6, borderRadius: 16, marginBottom: 12 },
-  legendTxt: { fontSize: 12, fontWeight: 'bold', color: '#9C5518' },
-  mapAvatarTag: { backgroundColor: '#FFF', padding: 4, borderRadius: 18, borderWidth: 2, borderColor: '#FF7A59', marginBottom: 4 },
-  mapNode: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#FFF' },
-  mapNodeCleared: { backgroundColor: '#48BB78' },
-  mapNodeCurrent: { backgroundColor: '#FF7A59', transform: [{ scale: 1.08 }] },
-  mapNodeLocked: { backgroundColor: '#E2E8F0' },
-  gameArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  bar: { flexDirection: 'row', width: '100%', alignItems: 'center', backgroundColor: '#FFF', padding: 10, borderRadius: 16, marginBottom: 6, borderWidth: 1, borderColor: '#FFE4D6' },
-  backMapBtn: { backgroundColor: '#FFF0E5', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  stat: { alignItems: 'center', flex: 1 },
-  lbl: { fontSize: 11, color: '#888', marginBottom: 2 },
-  val: { fontSize: 15, fontWeight: 'bold', color: '#333' },
-  toolTip: { fontSize: 12, fontWeight: 'bold', color: '#D9480F' },
-  combo: { fontSize: 16, fontWeight: 'bold', color: '#FF8C00' },
-  board: { backgroundColor: '#FFE8D6', padding: 6, borderRadius: 18, borderWidth: 2, borderColor: '#FFCCA8' },
-  cell: { width: CELL, height: CELL, margin: 2, backgroundColor: '#FFF', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  activeCell: { backgroundColor: '#FFF0E5', borderWidth: 2.5, borderColor: '#FF7A59', transform: [{ scale: 1.08 }] },
-  bombCell: { backgroundColor: '#FFF3CD', borderWidth: 2, borderColor: '#FF9800' },
-  woodCell: { backgroundColor: '#DEB887', borderWidth: 2, borderColor: '#8B5A2B' },
-  stoneCell: { backgroundColor: '#CBD5E0', borderWidth: 2, borderColor: '#718096' },
-  ironCell: { backgroundColor: '#718096', borderWidth: 2, borderColor: '#2D3748' },
-  flashCell: { backgroundColor: '#FFD6A5', transform: [{ scale: 1.12 }] },
-  toolBar: { flexDirection: 'row', width: '100%', justifyContent: 'space-between', marginTop: 12, gap: 8 },
-  toolBtn: { flex: 1, backgroundColor: '#FFF', paddingVertical: 9, borderRadius: 14, alignItems: 'center', borderWidth: 1.5, borderColor: '#FFE4D6' },
-  toolBtnActive: { backgroundColor: '#FFE8D6', borderColor: '#FF7A59', transform: [{ scale: 1.04 }] },
-  toolIcon: { fontSize: 21, marginBottom: 2 },
-  toolName: { fontSize: 12, fontWeight: 'bold', color: '#444' },
-  tabPage: { flex: 1, paddingHorizontal: 14, paddingTop: 12 },
-  card: { backgroundColor: '#FFF', padding: 16, borderRadius: 18, marginBottom: 12, borderWidth: 1, borderColor: '#FFE8D6' },
-  pageTitle: { fontSize: 17, fontWeight: 'bold', color: '#FF7A59', marginBottom: 4 },
-  pageSub: { fontSize: 12, color: '#777', marginBottom: 12 },
-  gridWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  dayCell: { width: '18.5%', backgroundColor: '#FFF9F2', borderRadius: 10, paddingVertical: 6, alignItems: 'center', marginBottom: 6, borderWidth: 1, borderColor: '#FFE4D6' },
-  dayCellBig: { backgroundColor: '#FFFBEB', borderColor: '#F59E0B' },
-  dayCellCurrent: { borderWidth: 2, borderColor: '#FF7A59', backgroundColor: '#FFF0E5' },
-  dayCellDone: { backgroundColor: '#F2F2F2', borderColor: '#E2E8F0' },
-  packRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF9F2', padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#FFD8C7', marginBottom: 10 },
-  priceTag: { backgroundColor: '#FF7A59', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  bigAvatarCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#FFE8D6', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FF7A59' },
-  avatarGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  avatarChoice: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFF9F2', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#FFE4D6' },
-  avatarChoiceActive: { backgroundColor: '#FFE8D6', borderColor: '#FF7A59', transform: [{ scale: 1.08 }] },
-  profileStatsRow: { flexDirection: 'row', justifyContent: 'space-around', backgroundColor: '#FFF9F2', padding: 12, borderRadius: 14, marginTop: 4 },
-  pStatBox: { alignItems: 'center' },
-  pStatNum: { fontSize: 16, fontWeight: 'bold', color: '#FF7A59' },
-  pStatLbl: { fontSize: 11, color: '#888', marginTop: 2 },
-  friendInput: { flex: 1, backgroundColor: '#FFF9F2', borderWidth: 1, borderColor: '#FFD8C7', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 },
-  addFriendBtn: { backgroundColor: '#FF7A59', paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center' },
-  friendRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F5F5F5' },
-  giftBtn: { backgroundColor: '#38A169', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
-  settingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F3F3F3' },
-  togglePill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16 },
-  toggleOn: { backgroundColor: '#38A169' },
-  toggleOff: { backgroundColor: '#CBD5E0' },
-  guideText: { fontSize: 13, color: '#555', lineHeight: 22, marginBottom: 6 },
-  primaryBtn: { width: '100%', backgroundColor: '#FF7A59', paddingVertical: 13, borderRadius: 12, alignItems: 'center', marginBottom: 10 },
-  primaryBtnTxt: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
-  skipBtn: { marginTop: 4, padding: 8 },
-  bottomNav: { flexDirection: 'row', backgroundColor: '#FFF', borderTopWidth: 1, borderTopColor: '#FFE8D6', paddingTop: 8, paddingBottom: 52 },
-  navItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  redDot: { position: 'absolute', top: -2, right: -4, width: 9, height: 9, borderRadius: 5, backgroundColor: '#E53E3E' },
-  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
-  modalCard: { backgroundColor: '#FFF', width: '86%', padding: 20, borderRadius: 20, alignItems: 'center' },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#FF7A59', marginBottom: 6 },
-  modalDesc: { fontSize: 13, color: '#666', textAlign: 'center', marginBottom: 14 },
-});
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#FFF8F0' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderColor: '#FFE0B2' },
+  headerLeft: { flexDirection: 'row', alignItems: 'center' },
+  headerRight: { flexDirection: 'row', alignItems: 'center' },
+  appTitle: { fontSize: 18, fontWeight: 'bold', color: '#E65100' },
+  subTitle: { fontSize: 12, color: '#8D6E63' },
+  coinPill: { backgroundColor: '#FFF3E0', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, borderWidth: 1, borderColor: '#FFB74D', marginRight: 8 },
+  coinText: { fontWeight: 'bold', color: '#E65100', fontSize: 13 },
+  musicBtn: { backgroundColor: '#F3E5F5', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
+  musicText: { fontSize: 12, fontWeight: 'bold', color: '#6A1B9A' },
+  avatarCircle: { justifyContent: 'center', alignItems: 'center', borderWidth: 2.5 },
+  skinBadge: { position: 'absolute', bottom: -3, right: -3, backgroundColor: '#FFF', borderRadius: 10, padding: 1 },
+  mapBg: { flex: 1 },
+  skyBanner: { backgroundColor: '#B3E5FC', padding: 16, alignItems: 'center', borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  cloudDeco: { fontSize: 18, marginBottom: 4 },
+  mapHeaderTitle: { fontSize: 19, fontWeight: 'bold', color: '#01579B' },
+  mapHeaderSub: { fontSize: 12, color: '#0277BD', marginTop: 2 },
+  mapRow: { alignItems: 'center', paddingVertical: 18, borderBottomWidth: 1, borderColor: 'rgba(0,0,0,0.04)' },
+  zoneDecoText: { position: 'absolute', top: 8, fontSize: 16, opacity: 0.7 },
+  pathFootprints: { fontSize: 14, marginBottom: 6, opacity: 0.6 },
+  levelNode: { width: 76, height: 76, borderRadius: 38, justifyContent: 'center', alignItems: 'center', elevation: 4 },
+  nodeCleared: { backgroundColor: '#43A047', borderWidth: 3, borderColor: '#C8E6C9' },
+  nodeCurrent: { backgroundColor: '#FF7043', borderWidth: 4, borderColor: '#FFE0B2' },
+  nodeLocked: { backgroundColor: '#CFD8DC' },
+  nodeNum: { fontSize: 22, fontWeight: 'bold', color: '#FFF' },
+  nodeTag: { fontSize: 10, color: '#FFF', fontWeight: '600' },
+  gameContainer: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, backgroundColor: '#E8F5E9' },
+  missionBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 16, width: '94%', justifyContent: 'space-around', elevation: 2 },
+  missionItem: { alignItems: 'center' },
+  missionLabel: { fontSize: 11, color: '#757575' },
+  missionVal: { fontSize: 15, fontWeight: 'bold', color: '#333' },
+  skillBtn: { backgroundColor: '#FF6F00', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12 },
+  skillBtnUsed: { backgroundColor: '#BDBDBD' },
+  skillBtnText: { color: '#FFF', fontWeight: 'bold', fontSize: 12 },
+  boardWrap: { padding: 6, backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 18 },
+  boardRow: { flexDirection: 'row' },
+  cell: { margin: 2, borderRadius: 10, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#FFE0B2' },
+  cellSelected: { borderWidth: 3, borderColor: '#FF3D00', backgroundColor: '#FFF3E0' },
+  cellChameleon: { backgroundColor: '#E8F5E9', borderColor: '#4CAF50', borderWidth: 2 },
+  obsWood: { backgroundColor: '#D7CCC8', borderColor: '#8D6E63', borderWidth: 2 },
+  obsStone: { backgroundColor: '#CFD8DC', borderColor: '#546E7A', borderWidth: 2 },
+  obsIron: { backgroundColor: '#B0BEC5', borderColor: '#263238', borderWidth: 2.5 },
+  obsText: { fontSize: 14, fontWeight: 'bold', color: '#212121' },
+  exitArrow: { position: 'absolute', bottom: -2, fontSize: 10 },
+  blastOverlay: { position: 'absolute', zIndex: 99 },
+  toolBar: { flexDirection: 'row', width: '94%', justifyContent: 'space-between', alignItems: 'center' },
+  toolBtn: { backgroundColor: '#FFF', padding: 8, borderRadius: 12, alignItems: 'center', flex: 1, marginHorizontal: 3, borderWidth: 1, borderColor: '#DDD' },
+  toolActive: { borderColor: '#FF5722', borderWidth: 2.5, backgroundColor: '#FBE9E7' },
+  toolEmoji: { fontSize: 20 },
+  toolCount: { fontSize: 11, fontWeight: 'bold', marginTop: 2 },
+  exitBtn: { backgroundColor: '#78909C', paddingVertical: 12, paddingHorizontal: 10, borderRadius: 12, marginLeft: 4 },
+  exitBtnText: { color: '#FFF', fontSize: 12, fontWeight: 'bold' },
+  pageScroll: { flex: 1, padding: 14 },
+  sectionTitle: { fontSize: 17, fontWeight: 'bold', color: '#E65100', marginVertical: 10 },
+  packGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  packCard: { width: '48%', backgroundColor: '#FFF', borderRadius: 14, padding: 12, marginBottom: 10, alignItems: 'center', borderWidth: 1.5, borderColor: '#FFE082' },
+  packBest: { borderColor: '#AA00FF', backgroundColor: '#F3E5F5' },
+  packTag: { fontSize: 11, fontWeight: 'bold', color: '#D84315', marginBottom: 4 },
+  packCoins: { fontSize: 20, fontWeight: 'bold', color: '#333' },
