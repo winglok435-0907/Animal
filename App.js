@@ -10,7 +10,52 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const { width: W, height: H } = Dimensions.get('window');
 const GRID_SIZE = 7;
 const TILE_SIZE = Math.floor((W - 36) / GRID_SIZE);
+const AnimatedTileCell = ({ cell, isSel, hitColor, onPress }) => {
+  const dropAnim = useRef(new Animated.Value(-TILE_SIZE * 1.5)).current;
+  const scaleAnim = useRef(new Animated.Value(0.5)).current;
 
+  useEffect(() => {
+    dropAnim.setValue(-TILE_SIZE * 1.5);
+    scaleAnim.setValue(0.55);
+    Animated.parallel([
+      Animated.spring(dropAnim, { toValue: 0, friction: 5, tension: 68, useNativeDriver: true }),
+      Animated.spring(scaleAnim, { toValue: 1, friction: 5, tension: 85, useNativeDriver: true }),
+    ]).start();
+  }, [cell.id]);
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={onPress}
+      style={[
+        styles.tileCell,
+        isSel && styles.tileSelected,
+        cell.obs === 1 && styles.obsWood,
+        cell.obs === 2 && styles.obsStone,
+        cell.obs === 3 && styles.obsIron,
+        hitColor && { borderWidth: 3, borderColor: '#FFD700', backgroundColor: hitColor },
+      ]}
+    >
+      <Animated.View style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', transform: [{ translateY: dropAnim }, { scale: hitColor ? 1.15 : scaleAnim }] }}>
+        {cell.isMouse ? (
+          <Text style={{ fontSize: 26 }}>🐭</Text>
+        ) : cell.type ? (
+          <Image source={ASSETS[`${cell.type}_base`]} style={styles.tileImg} />
+        ) : null}
+        {cell.special === 'row' && <View style={styles.spBadge}><Text style={styles.spText}>↔️</Text></View>}
+        {cell.special === 'col' && <View style={styles.spBadge}><Text style={styles.spText}>↕️</Text></View>}
+        {cell.special === 'bomb' && <View style={styles.spBadge}><Text style={styles.spText}>💥</Text></View>}
+        {cell.special === 'blackhole' && <View style={styles.spBadge}><Text style={styles.spText}>🌀</Text></View>}
+        {hitColor && <View style={styles.hitBurstOverlay}><Text style={{ fontSize: 22 }}>💥</Text></View>}
+        {cell.obs > 0 && (
+          <View style={styles.obsOverlay}>
+            <Text style={styles.obsLabel}>{cell.obs === 3 ? '⛓️' : cell.obs === 2 ? '🪨' : '📦'}</Text>
+          </View>
+        )}
+      </Animated.View>
+    </TouchableOpacity>
+  );
+};
 const ASSETS = {
   loading_bg: require('./assets/loading_bg.JPG'),
   map_bg: require('./assets/map_bg.JPG'),
@@ -795,14 +840,34 @@ export default function App() {
     }
 
     if (nextGrid[r1][c1].special && nextGrid[r2][c2].special) {
+      const sp1 = nextGrid[r1][c1].special;
+      const sp2 = nextGrid[r2][c2].special;
       setMovesLeft(m => m - 1);
-      setBoard(nextGrid);
       triggerScreenShake();
-      await resolveBoardCascade(nextGrid, 2);
+      playSfx('bomb');
+
+      if (sp1 === 'blackhole' && sp2 === 'blackhole') {
+        for (let rr = 0; rr < GRID_SIZE; rr++) for (let cc = 0; cc < GRID_SIZE; cc++) {
+          if (!nextGrid[rr][cc].isMouse) { nextGrid[rr][cc].obs = 0; nextGrid[rr][cc].type = null; }
+        }
+      } else if (sp1 === 'blackhole' || sp2 === 'blackhole') {
+        const targetT = sp1 === 'blackhole' ? nextGrid[r2][c2].type : nextGrid[r1][c1].type;
+        for (let rr = 0; rr < GRID_SIZE; rr++) for (let cc = 0; cc < GRID_SIZE; cc++) {
+          if (nextGrid[rr][cc].type === targetT) nextGrid[rr][cc].special = Math.random() > 0.5 ? 'row' : 'col';
+        }
+      } else {
+        for (let d = -1; d <= 1; d++) {
+          for (let i = 0; i < GRID_SIZE; i++) {
+            if (r2 + d >= 0 && r2 + d < GRID_SIZE && !nextGrid[r2 + d][i].isMouse) { nextGrid[r2 + d][i].obs = 0; nextGrid[r2 + d][i].type = null; }
+            if (c2 + d >= 0 && c2 + d < GRID_SIZE && !nextGrid[i][c2 + d].isMouse) { nextGrid[i][c2 + d].obs = 0; nextGrid[i][c2 + d].type = null; }
+          }
+        }
+      }
+      setBoard(nextGrid);
+      await resolveBoardCascade(nextGrid, 3);
       setIsBusy(false);
       return;
     }
-
     const { matched } = findMatches(nextGrid);
     let valid = false;
     for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) if (matched[r][c]) valid = true;
@@ -1224,39 +1289,13 @@ if (screen === 'starter') {
                     const isSel = selectedTile && selectedTile.r === r && selectedTile.c === c;
                     const hitColor = hitCells[`${r}_${c}`];
                     return (
-                      <TouchableOpacity
+                      <AnimatedTileCell
                         key={cell.id}
-                        activeOpacity={0.85}
+                        cell={cell}
+                        isSel={isSel}
+                        hitColor={hitCells[`${r}_${c}`]}
                         onPress={() => handleTilePress(r, c)}
-                        style={[
-                          styles.tileCell,
-                          isSel && styles.tileSelected,
-                          cell.obs === 1 && styles.obsWood,
-                          cell.obs === 2 && styles.obsStone,
-                          cell.obs === 3 && styles.obsIron,
-                          hitColor && { borderWidth: 3, borderColor: '#FFD700', backgroundColor: hitColor, transform: [{ scale: 1.12 }] },
-                        ]}
-                      >
-                        {cell.isMouse ? (
-                          <Text style={{ fontSize: 26 }}>🐭</Text>
-                        ) : cell.type ? (
-                          <Image source={ASSETS[`${cell.type}_base`]} style={styles.tileImg} />
-                        ) : null}
-                        {cell.special === 'row' && <View style={styles.spBadge}><Text style={styles.spText}>↔️</Text></View>}
-                        {cell.special === 'col' && <View style={styles.spBadge}><Text style={styles.spText}>↕️</Text></View>}
-                        {cell.special === 'bomb' && <View style={styles.spBadge}><Text style={styles.spText}>💥</Text></View>}
-                        {cell.special === 'blackhole' && <View style={styles.spBadge}><Text style={styles.spText}>🌀</Text></View>}
-                        {hitColor && (
-                          <View style={styles.hitBurstOverlay}>
-                            <Text style={{ fontSize: 22 }}>💥</Text>
-                          </View>
-                        )}
-                        {cell.obs > 0 && (
-                          <View style={styles.obsOverlay}>
-                            <Text style={styles.obsLabel}>{cell.obs === 3 ? '⛓️' : cell.obs === 2 ? '🪨' : '📦'}</Text>
-                          </View>
-                        )}
-                      </TouchableOpacity>
+                      />
                     );
                   })}
                 </View>
