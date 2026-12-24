@@ -1403,21 +1403,6 @@ if (screen === 'battle') {
                       lv.isBoss && styles.nodeBoss,
                     ]}
                   >
-                      <View style={styles.mapGrid}>
-              {LEVELS.map((lv) => {
-                const isUnlocked = lv.level <= unlockedLevel;
-                const stars = levelStars[lv.level] || 0;
-                return (
-                  <TouchableOpacity
-                    key={lv.level}
-                    disabled={!isUnlocked}
-                    onPress={() => startLevel(lv)}
-                    style={[
-                      styles.nodeBtn,
-                      isUnlocked ? styles.nodeUnlocked : styles.nodeLocked,
-                      lv.isBoss && styles.nodeBoss,
-                    ]}
-                  >
                     <Text style={styles.nodeNum}>{lv.isBoss ? `👑${lv.level}` : lv.level}</Text>
                     <Text style={styles.nodeStars}>{isUnlocked ? (stars > 0 ? '⭐'.repeat(stars) : '出戰') : '🔒'}</Text>
                   </TouchableOpacity>
@@ -1426,7 +1411,6 @@ if (screen === 'battle') {
             </View>
           </ScrollView>
         )}
-
         {activeTab === 'pets' && (
           <ScrollView contentContainerStyle={styles.tabScroll}>
             <Text style={styles.sectionBanner}>🐉 13 隻神獸圖鑑與 37 款皮膚（點選切換造型）</Text>
