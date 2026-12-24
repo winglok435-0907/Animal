@@ -755,14 +755,14 @@ export default function App() {
   const vipInfo = getVipInfo(vipTier, vipPoints);
   const currentPetObj = PETS.find(p => p.id === equippedPet) || PETS.at(0);
   const currentPetImg = ASSETS[equippedSkins[currentPetObj.id] || currentPetObj.skins.at(0).id];
-  const spinDeg = spinAnim.interpolate({ inputRange:, outputRange: ['0deg', '360deg'] });
-  const revSpinDeg = spinAnim.interpolate({ inputRange:, outputRange: ['360deg', '0deg'] });
+  const spinDeg = spinAnim.interpolate({ inputRange: Array.of(0, 1), outputRange: ['0deg', '360deg'] });
+  const revSpinDeg = spinAnim.interpolate({ inputRange: Array.of(0, 1), outputRange: ['360deg', '0deg'] });
 
   // 第14點：科幻唯美動態 Loading 進入畫面
   if (screen === 'loading') {
-    const barW = loadProgress.interpolate({ inputRange:, outputRange: ['6%', '100%'] });
-    const meteorX = meteorAnim.interpolate({ inputRange:, outputRange: [-120, W + 120] });
-    const meteorY = meteorAnim.interpolate({ inputRange:, outputRange: [50, 420] });
+    const barW = loadProgress.interpolate({ inputRange: Array.of(0, 1), outputRange: ['6%', '100%'] });
+    const meteorX = meteorAnim.interpolate({ inputRange: Array.of(0, 1), outputRange: [-120, W + 120] });
+    const meteorY = meteorAnim.interpolate({ inputRange: Array.of(0, 1), outputRange: [50, 420] });
     return (
       <ImageBackground source={ASSETS.loading_bg} style={styles.fullScreen} resizeMode="cover">
         <StatusBar barStyle="light-content" />
