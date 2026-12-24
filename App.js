@@ -830,6 +830,7 @@ export default function App() {
         </SafeAreaView>
       </ImageBackground>
     );
+}
   // 第3點 + 第15點：由下往上 S 型蜿蜒闖關地圖（第1關在最底部）
   const reversedLevels = [...LEVELS].reverse();
 
