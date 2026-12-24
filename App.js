@@ -133,7 +133,10 @@ const LEVELS = Array.from({ length: 50 }, (_, idx) => {
     targetAnimal: TILE_TYPES[idx % TILE_TYPES.length],
     animalGoal: isBoss ? 32 + Math.floor(lv * 0.45) : 14 + Math.floor(lv * 0.4),
     obsGoal: lv >= 2 ? Math.min(16, 3 + Math.floor(lv * 0.28)) : 0,
-    
+    mouseGoal: lv % 3 === 0 || isBoss ? (isBoss ? 2 : 1) : 0,
+    starScore: 1200 + lv * 280,
+  };
+});
 export default function App() {
   const [screen, setScreen] = useState('loading');
   const [loadProgress] = useState(new Animated.Value(0));
