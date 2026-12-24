@@ -1308,7 +1308,6 @@ export default function App() {
     </ImageBackground>
   );
 }
-}
 const styles = StyleSheet.create({
   fullScreen: { flex: 1, width: '100%', height: '100%' },
   scifiLoadingMask: { flex: 1, backgroundColor: 'rgba(6,8,28,0.52)', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 70 },
