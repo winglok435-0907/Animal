@@ -621,6 +621,119 @@ export default function App() {
       setBoard(nextGrid);
       await resolveBoardCascade(nextGrid, 1);
     } else {
+      await new Promise(res => setTimeout(res, 150));
+    }
+    setIsBusy(false);
+  };
+
+  const triggerPetUltimate = async () => {
+    if (mana < 100 || isBusy || ultAnimActive || battleResult) return;
+    setIsBusy(true);
+    setMana(0);
+    setTaskProgress(tp => { const n = { ...tp, ultCount: (tp.ultCount || 0) + 1 }; persistSave({ taskProgress: n }); return n; });
+
+    const petObj = PETS.find(p => p.id === equippedPet) || PETS.at(0);
+    const activeSkinId = equippedSkins[petObj.id] || petObj.skins.at(0).id;
+    setUltPetData({ ...petObj, activeSkinId });
+    setUltAnimActive(true);
+
+    playSfx('ult');
+    triggerScreenShake();
+
+    ultSlideAnim.setValue(-W);
+    ultScaleAnim.setValue(0.65);
+    Animated.sequence([
+      Animated.parallel([
+        Animated.spring(ultSlideAnim, { toValue: 0, friction: 6, tension: 70, useNativeDriver: true }),
+        Animated.timing(ultScaleAnim, { toValue: 1.18, duration: 480, useNativeDriver: true }),
+      ]),
+      Animated.timing(ultScaleAnim, { toValue: 1.05, duration: 1500, useNativeDriver: true }),
+      Animated.timing(ultSlideAnim, { toValue: W, duration: 300, useNativeDriver: true }),
+    ]).start();
+
+    await new Promise(res => setTimeout(res, 2300));
+    setUltAnimActive(false);
+
+    const targets = [];
+    const addTarget = (r, c, layer = 1) => {
+      if (r >= 0 && r < GRID_SIZE && c >= 0 && c < GRID_SIZE) targets.push({ r, c, layer });
+    };
+
+    switch (petObj.id) {
+      case 'bear':
+        for (let r = 2; r <= 4; r++) for (let c = 2; c <= 4; c++) addTarget(r, c, 2);
+        break;
+      case 'cat':
+        for (let i = 0; i < GRID_SIZE; i++) { addTarget(3, i, 1); addTarget(i, 3, 1); }
+        break;
+      case 'dragon':
+        for (let r = 0; r < GRID_SIZE; r++) { addTarget(r, 2, 1); addTarget(r, 4, 1); }
+        break;
+      case 'eagle': {
+        let strikes = 0;
+        for (let r = 0; r < GRID_SIZE && strikes < 6; r++) for (let c = 0; c < GRID_SIZE && strikes < 6; c++) {
+          if (board[r][c].obs > 0 || board[r][c].type === currentLevelObj.targetAnimal) { addTarget(r, c, 2); strikes++; }
+        }
+        break;
+      }
+      case 'elephant':
+        for (let c = 0; c < GRID_SIZE; c++) { addTarget(GRID_SIZE - 1, c, 2); addTarget(GRID_SIZE - 2, c, 2); }
+        break;
+      case 'phoenix':
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { addTarget(2 + dr, 2 + dc, 1); addTarget(4 + dr, 4 + dc, 1); }
+        break;
+      default:
+        for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) addTarget(r, c, 2);
+        break;
+    }
+
+    const hitMap = {};
+    targets.forEach(t => { hitMap[`${t.r}_${t.c}`] = petObj.color; });
+    setHitCells(hitMap);
+    triggerScreenShake();
+    playSfx('bomb');
+    await new Promise(res => setTimeout(res, 700));
+    setHitCells({});
+
+    let g = board.map(r => r.map(x => ({ ...x })));
+    let bonusScore = 500, obsCleared = 0, animalCleared = 0;
+    targets.forEach(({ r, c, layer }) => {
+      if (g[r][c].isMouse) return;
+      if (g[r][c].obs > 0) {
+        g[r][c].obs = Math.max(0, g[r][c].obs - layer);
+        if (g[r][c].obs === 0) obsCleared++;
+      } else if (g[r][c].type) {
+        if (g[r][c].type === currentLevelObj.targetAnimal) animalCleared++;
+        g[r][c].type = null;
+        bonusScore += 80;
+      }
+    });
+
+    if (petObj.id === 'shark') setMovesLeft(m => m + 2);
+    if (petObj.id === 'qilin') setMovesLeft(m => m + 3);
+    if (petObj.id === 'wolf') setCombo(c => c + 5);
+
+    for (let c = 0; c < GRID_SIZE; c++) {
+      let writeRow = GRID_SIZE - 1;
+      for (let r = GRID_SIZE - 1; r >= 0; r--) {
+        if (g[r][c].type !== null) {
+          g[writeRow][c] = { ...g[r][c] };
+          if (writeRow !== r) g[r][c].type = null;
+          writeRow--;
+        }
+      }
+      for (let r = writeRow; r >= 0; r--) {
+        g[r][c] = { id: `u_${r}_${c}_${Math.random()}`, type: TILE_TYPES[Math.floor(Math.random() * TILE_TYPES.length)], special: null, obs: 0, isMouse: false };
+      }
+    }
+
+    setScore(s => s + bonusScore);
+    setProgObs(p => p + obsCleared);
+    setProgAnimal(p => p + animalCleared);
+    setBoard(g);
+    await resolveBoardCascade(g, 2);
+    setIsBusy(false);
+  };
   useEffect(() => {
     if (screen !== 'battle' || isBusy || battleResult || ultAnimActive) return;
     const winAnimal = progAnimal >= currentLevelObj.animalGoal;
@@ -831,6 +944,187 @@ export default function App() {
       </ImageBackground>
     );
 }
+if (screen === 'starter') {
+    const starters = [PETS[0], PETS[1], PETS[2]];
+    return (
+      <ImageBackground source={ASSETS.loading_bg} style={styles.fullScreen} resizeMode="cover">
+        <SafeAreaView style={styles.starterContainer}>
+          <Text style={styles.starterHeader}>選擇您的首位守護神獸</Text>
+          <Text style={styles.starterSub}>免費締結契約！其餘 12 隻神獸可於大廳解鎖或召喚</Text>
+          <ScrollView contentContainerStyle={styles.starterList}>
+            {starters.map((p) => (
+              <View key={p.id} style={[styles.starterCard, { borderColor: p.color }]}>
+                <Animated.Image source={ASSETS[p.skins[0].id]} style={[styles.starterImg, { transform: [{ scale: pulseAnim }] }]} />
+                <View style={styles.starterInfo}>
+                  <Text style={[styles.starterName, { color: p.color }]}>{p.name}</Text>
+                  <Text style={styles.starterSkill}>主動技：【{p.skillName}】</Text>
+                  <Text style={styles.starterDesc}>{p.skillDesc}</Text>
+                  <TouchableOpacity style={[styles.pickBtn, { backgroundColor: p.color }]} onPress={() => handlePickStarter(p.id)}>
+                    <Text style={styles.pickBtnText}>締結契約出戰</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        </SafeAreaView>
+      </ImageBackground>
+    );
+  }
+
+  if (screen === 'battle') {
+    const manaPct = `${Math.min(100, mana)}%`;
+    return (
+      <ImageBackground source={ASSETS.map_bg} style={styles.fullScreen} resizeMode="cover">
+        <SafeAreaView style={styles.battleSafe}>
+          <Animated.View style={[styles.battleContainer, { transform: [{ translateX: shakeAnim }] }]}>
+            <View style={styles.battleTopBar}>
+              <TouchableOpacity style={styles.exitBtn} onPress={() => { playSfx('click'); setScreen('lobby'); }}>
+                <Text style={styles.exitBtnText}>✕ 撤退</Text>
+              </TouchableOpacity>
+              <View style={styles.levelBadge}>
+                <Text style={styles.levelBadgeText}>{currentLevelObj.isBoss ? `👑 魔王第 ${currentLevelObj.level} 關` : `第 ${currentLevelObj.level} 關`}</Text>
+                <Text style={styles.scoreText}>分數 {score} {combo > 1 ? `🔥${combo}連擊` : ''}</Text>
+              </View>
+              <View style={styles.movesBox}>
+                <Text style={styles.movesLabel}>剩餘步數</Text>
+                <Text style={[styles.movesNum, movesLeft <= 5 && { color: '#FF4757' }]}>{movesLeft}</Text>
+              </View>
+            </View>
+
+            <View style={styles.goalsRow}>
+              <View style={styles.goalItem}>
+                <Image source={ASSETS[`${currentLevelObj.targetAnimal}_base`]} style={styles.goalIcon} />
+                <Text style={styles.goalText}>{Math.min(progAnimal, currentLevelObj.animalGoal)}/{currentLevelObj.animalGoal}</Text>
+              </View>
+              {currentLevelObj.obsGoal > 0 && (
+                <View style={styles.goalItem}>
+                  <Text style={styles.goalEmoji}>🧱</Text>
+                  <Text style={styles.goalText}>{Math.min(progObs, currentLevelObj.obsGoal)}/{currentLevelObj.obsGoal}</Text>
+                </View>
+              )}
+              {currentLevelObj.mouseGoal > 0 && (
+                <View style={styles.goalItem}>
+                  <Text style={styles.goalEmoji}>🐭</Text>
+                  <Text style={styles.goalText}>{Math.min(progMouse, currentLevelObj.mouseGoal)}/{currentLevelObj.mouseGoal}</Text>
+                </View>
+              )}
+              <TouchableOpacity style={styles.muteMiniBtn} onPress={() => setMuted(!muted)}>
+                <Text style={{ fontSize: 16 }}>{muted ? '🔇' : '🔊'}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity style={[styles.ultBarCard, mana >= 100 && styles.ultBarReady]} activeOpacity={0.85} onPress={triggerPetUltimate}>
+              <Image source={currentPetImg} style={styles.ultAvatar} />
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <View style={styles.ultHeaderRow}>
+                  <Text style={styles.ultPetTitle}>{currentPetObj.name} · {currentPetObj.skillName}</Text>
+                  <Text style={styles.ultPctText}>{mana >= 100 ? '⚡ 點擊發動奧義！' : `能量 ${mana}%`}</Text>
+                </View>
+                <View style={styles.manaTrack}>
+                  <View style={[styles.manaFill, { width: manaPct, backgroundColor: mana >= 100 ? '#FFD700' : currentPetObj.color }]} />
+                </View>
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.boardBox} {...boardPanResponder.panHandlers}>
+              {board.map((row, r) => (
+                <View key={r} style={styles.boardRow}>
+                  {row.map((cell, c) => {
+                    const isSel = selectedTile && selectedTile.r === r && selectedTile.c === c;
+                    const hitColor = hitCells[`${r}_${c}`];
+                    return (
+                      <TouchableOpacity
+                        key={cell.id}
+                        activeOpacity={0.85}
+                        onPress={() => handleTilePress(r, c)}
+                        style={[
+                          styles.tileCell,
+                          isSel && styles.tileSelected,
+                          cell.obs === 1 && styles.obsWood,
+                          cell.obs === 2 && styles.obsStone,
+                          cell.obs === 3 && styles.obsIron,
+                          hitColor && { borderWidth: 3, borderColor: '#FFD700', backgroundColor: hitColor, transform: [{ scale: 1.12 }] },
+                        ]}
+                      >
+                        {cell.isMouse ? (
+                          <Text style={{ fontSize: 26 }}>🐭</Text>
+                        ) : cell.type ? (
+                          <Image source={ASSETS[`${cell.type}_base`]} style={styles.tileImg} />
+                        ) : null}
+                        {cell.special === 'row' && <View style={styles.spBadge}><Text style={styles.spText}>↔️</Text></View>}
+                        {cell.special === 'col' && <View style={styles.spBadge}><Text style={styles.spText}>↕️</Text></View>}
+                        {cell.special === 'bomb' && <View style={styles.spBadge}><Text style={styles.spText}>💥</Text></View>}
+                        {cell.special === 'blackhole' && <View style={styles.spBadge}><Text style={styles.spText}>🌀</Text></View>}
+                        {hitColor && (
+                          <View style={styles.hitBurstOverlay}>
+                            <Text style={{ fontSize: 22 }}>💥</Text>
+                          </View>
+                        )}
+                        {cell.obs > 0 && (
+                          <View style={styles.obsOverlay}>
+                            <Text style={styles.obsLabel}>{cell.obs === 3 ? '⛓️' : cell.obs === 2 ? '🪨' : '📦'}</Text>
+                          </View>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.toolsRow}>
+              {SHOP_ITEMS.map((it) => (
+                <TouchableOpacity key={it.key} style={[styles.toolBtn, activeTool === it.key && styles.toolActive]} onPress={() => handleUseTool(it.key)}>
+                  <Text style={styles.toolIcon}>{it.icon}</Text>
+                  <Text style={styles.toolName}>{it.name}({items[it.key] || 0})</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            {ultAnimActive && ultPetData && (
+              <View style={styles.ultCutinBackdrop}>
+                <Animated.View style={[styles.ultCutinBanner, { borderColor: ultPetData.color, transform: [{ translateX: ultSlideAnim }] }]}>
+                  <Animated.Image source={ASSETS[ultPetData.activeSkinId]} style={[styles.ultCutinImg, { transform: [{ scale: ultScaleAnim }] }]} />
+                  <View style={styles.ultCutinTextBox}>
+                    <Text style={styles.ultCutinTag}>⚡ {ultPetData.ultTag} ⚡</Text>
+                    <Text style={[styles.ultCutinName, { color: ultPetData.color }]}>{ultPetData.skillName}</Text>
+                    <Text style={styles.ultCutinDesc}>{ultPetData.skillDesc}</Text>
+                    <Text style={styles.ultSlashFx}>
+                      {ultPetData.ultFx === 'claw' ? '💢 紫紅霓虹雙爪撕裂！' : ultPetData.ultFx === 'fire' ? '🔥 蒼穹烈焰吐息橫掃！' : ultPetData.ultFx === 'lightning' ? '⚡ 九天雷電狂襲！' : '💥 震天裂地衝擊！'}
+                    </Text>
+                  </View>
+                </Animated.View>
+              </View>
+            )}
+
+            <Modal visible={!!battleResult} transparent animationType="fade">
+              <View style={styles.modalBackdrop}>
+                <View style={styles.resultCard}>
+                  <Text style={styles.resultTitle}>{battleResult?.win ? '🎉 星際關卡勝利！' : '💫 步數耗盡'}</Text>
+                  {battleResult?.win && (
+                    <>
+                      <Text style={styles.starRow}>{'⭐'.repeat(battleResult.stars)}</Text>
+                      <Text style={styles.rewardText}>獲得星際金幣：+{battleResult.reward} 🪙</Text>
+                    </>
+                  )}
+                  <TouchableOpacity style={styles.primaryBtn} onPress={() => {
+                    const nextLv = LEVELS.find(l => l.level === currentLevelObj.level + 1);
+                    if (battleResult?.win && nextLv) startLevel(nextLv);
+                    else startLevel(currentLevelObj);
+                  }}>
+                    <Text style={styles.primaryBtnText}>{battleResult?.win ? '挑戰下一關' : '重新挑戰'}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.guestBtn} onPress={() => { setBattleResult(null); setScreen('lobby'); }}>
+                    <Text style={styles.guestBtnText}>返回星際地圖大廳</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </Modal>
+          </Animated.View>
+        </SafeAreaView>
+      </ImageBackground>
+    );
+  }
   // 第3點 + 第15點：由下往上 S 型蜿蜒闖關地圖（第1關在最底部）
   const reversedLevels = [...LEVELS].reverse();
 
