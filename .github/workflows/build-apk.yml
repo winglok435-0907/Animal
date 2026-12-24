@@ -35,9 +35,8 @@ jobs:
           mkdir -p temp-app/assets
           cp *.jpg temp-app/assets/ 2>/dev/null || true
           cp *.JPG temp-app/assets/ 2>/dev/null || true
-          convert temp-app/assets/loading_bg.JPG -resize 1080x temp-app/assets/loading_bg.JPG || true
-          convert temp-app/assets/map_bg.JPG -resize 1080x temp-app/assets/map_bg.JPG || true
-
+          ffmpeg -y -i temp-app/assets/loading_bg.JPG -vf "scale=1080:-2" -q:v 3 temp-app/assets/loading_bg.JPG || true
+          ffmpeg -y -i temp-app/assets/map_bg.JPG -vf "scale=1080:-2" -q:v 3 temp-app/assets/map_bg.JPG || true
           node -e '
           const fs = require("fs");
           const SR = 22050;
