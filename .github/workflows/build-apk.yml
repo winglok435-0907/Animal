@@ -34,7 +34,7 @@ jobs:
           npx create-expo-app@latest temp-app --template blank@sdk-52 --yes
           cp App.js temp-app/App.js
           mkdir -p temp-app/assets
-          cp *.jpg temp-app/assets/ || true
+          cp *.[jJ][pP][gG] temp-app/assets/ || true
 
           python3 - << 'EOF'
           import wave, struct, math, random
@@ -54,51 +54,51 @@ jobs:
 
           # 1. Swap SFX
           write_wav('temp-app/assets/sfx_swap.wav', [
-              0.45 * math.sin(2 * math.pi * (380 + 420 * (i / (sr * 0.14))) * (i / sr)) * math.exp(-8 * (i / sr))
+              0.75 * math.sin(2 * math.pi * (420 + 480 * (i / (sr * 0.14))) * (i / sr)) * math.exp(-7 * (i / sr))
               for i in range(int(sr * 0.14))
           ])
 
           # 2. Combo 1~7 Pitch-Escalating SFX
           base_freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 1046.50]
           for idx, f in enumerate(base_freqs):
-              dur = 0.22
+              dur = 0.24
               samples = []
               for i in range(int(sr * dur)):
                   t = i / sr
-                  env = math.exp(-7 * t)
-                  sig = 0.5 * math.sin(2 * math.pi * f * t) + 0.25 * math.sin(2 * math.pi * (f * 1.5) * t)
+                  env = math.exp(-6 * t)
+                  sig = 0.75 * math.sin(2 * math.pi * f * t) + 0.35 * math.sin(2 * math.pi * (f * 1.5) * t)
                   samples.append(sig * env)
               write_wav(f'temp-app/assets/sfx_combo_{idx+1}.wav', samples)
 
           # 3. Obstacle Break SFX
           random.seed(42)
           write_wav('temp-app/assets/sfx_break.wav', [
-              0.5 * random.uniform(-1, 1) * math.exp(-18 * (i / sr)) + 0.3 * math.sin(2 * math.pi * 140 * (i / sr)) * math.exp(-12 * (i / sr))
-              for i in range(int(sr * 0.2))
+              (0.75 * random.uniform(-1, 1) * math.exp(-15 * (i / sr)) + 0.45 * math.sin(2 * math.pi * 150 * (i / sr)) * math.exp(-10 * (i / sr)))
+              for i in range(int(sr * 0.22))
           ])
 
           # 4. Laser / Bomb / Blackhole SFX
           write_wav('temp-app/assets/sfx_laser.wav', [
-              0.45 * math.sin(2 * math.pi * (1400 - 1100 * (i / (sr * 0.32))) * (i / sr)) * math.exp(-5 * (i / sr))
+              0.75 * math.sin(2 * math.pi * (1500 - 1200 * (i / (sr * 0.32))) * (i / sr)) * math.exp(-4.5 * (i / sr))
               for i in range(int(sr * 0.32))
           ])
           write_wav('temp-app/assets/sfx_bomb.wav', [
-              (0.6 * math.sin(2 * math.pi * (95 - 55 * (i / (sr * 0.45))) * (i / sr)) + 0.35 * random.uniform(-1, 1)) * math.exp(-6 * (i / sr))
+              (0.85 * math.sin(2 * math.pi * (100 - 60 * (i / (sr * 0.45))) * (i / sr)) + 0.45 * random.uniform(-1, 1)) * math.exp(-5.5 * (i / sr))
               for i in range(int(sr * 0.45))
           ])
           write_wav('temp-app/assets/sfx_blackhole.wav', [
-              0.5 * math.sin(2 * math.pi * (120 + 680 * ((i / (sr * 0.55))**2)) * (i / sr)) * math.sin(math.pi * (i / (sr * 0.55)))
+              0.8 * math.sin(2 * math.pi * (140 + 720 * ((i / (sr * 0.55))**2)) * (i / sr)) * math.sin(math.pi * (i / (sr * 0.55)))
               for i in range(int(sr * 0.55))
           ])
 
-          # 5. Ultimate Cut-in Roar & Energy Blast SFX (2.8s)
+          # 5. Ultimate 3s Cut-in Roar & Energy Blast SFX (2.8s)
           ult_samples = []
-          for i in range(int(sr * 2.6)):
+          for i in range(int(sr * 2.8)):
               t = i / sr
-              sweep = 160 + 540 * math.sin(min(1.0, t / 1.5) * math.pi * 0.5)
-              pulse = 0.5 + 0.5 * math.sin(2 * math.pi * 12 * t)
-              env = min(1.0, t * 4) * math.exp(-0.8 * max(0, t - 1.4))
-              sig = (0.4 * math.sin(2 * math.pi * sweep * t) + 0.25 * math.sin(2 * math.pi * (sweep * 1.5) * t) * pulse + 0.15 * random.uniform(-1, 1)) * env
+              sweep = 180 + 580 * math.sin(min(1.0, t / 1.5) * math.pi * 0.5)
+              pulse = 0.5 + 0.5 * math.sin(2 * math.pi * 14 * t)
+              env = min(1.0, t * 4) * math.exp(-0.75 * max(0, t - 1.5))
+              sig = (0.65 * math.sin(2 * math.pi * sweep * t) + 0.35 * math.sin(2 * math.pi * (sweep * 1.5) * t) * pulse + 0.22 * random.uniform(-1, 1)) * env
               ult_samples.append(sig)
           write_wav('temp-app/assets/sfx_ult.wav', ult_samples)
 
@@ -108,7 +108,7 @@ jobs:
           for idx, f in enumerate(notes_win):
               for i in range(int(sr * 0.18)):
                   t = i / sr
-                  win_samples.append(0.45 * math.sin(2 * math.pi * f * t) * math.exp(-4 * t))
+                  win_samples.append(0.75 * math.sin(2 * math.pi * f * t) * math.exp(-3.5 * t))
           write_wav('temp-app/assets/sfx_win.wav', win_samples)
 
           # 7. Sci-Fi Lobby BGM (8s seamless loop)
@@ -118,8 +118,8 @@ jobs:
               t = i / sr
               step = int(t * 2) % len(lobby_notes)
               f = lobby_notes[step]
-              pad = 0.18 * math.sin(2 * math.pi * f * t) + 0.10 * math.sin(2 * math.pi * (f * 2) * t)
-              arp = 0.08 * math.sin(2 * math.pi * (f * 4) * t) * math.exp(-8 * (t % 0.5))
+              pad = 0.42 * math.sin(2 * math.pi * f * t) + 0.24 * math.sin(2 * math.pi * (f * 2) * t)
+              arp = 0.22 * math.sin(2 * math.pi * (f * 4) * t) * math.exp(-5 * (t % 0.5))
               lobby_samples.append(pad + arp)
           write_wav('temp-app/assets/bgm_lobby.wav', lobby_samples)
 
@@ -130,8 +130,8 @@ jobs:
               t = i / sr
               step = int(t * 4) % len(battle_notes)
               f = battle_notes[step]
-              bass = 0.22 * math.sin(2 * math.pi * f * t) * math.exp(-4 * (t % 0.25))
-              lead = 0.12 * math.sin(2 * math.pi * (f * 3) * t) * (0.5 + 0.5 * math.sin(2 * math.pi * 8 * t))
+              bass = 0.48 * math.sin(2 * math.pi * f * t) * math.exp(-3.5 * (t % 0.25))
+              lead = 0.28 * math.sin(2 * math.pi * (f * 3) * t) * (0.5 + 0.5 * math.sin(2 * math.pi * 8 * t))
               battle_samples.append(bass + lead)
           write_wav('temp-app/assets/bgm_battle.wav', battle_samples)
           EOF
@@ -150,7 +150,7 @@ jobs:
         run: |
           cd temp-app
           npx expo install expo-av expo-asset @react-native-async-storage/async-storage
-          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="科幻神獸消消樂";j.expo.android=j.expo.android||{};j.expo.android.package="com.winglok.scifipetmatch";fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
+          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="科幻神獸消消樂";j.expo.android=j.expo.android||{};j.expo.android.package="com.winglok.scifipetmatch";j.expo.plugins=Array.from(new Set([...(j.expo.plugins||[]),"expo-av"]));fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
           npx expo prebuild --platform android --no-install
 
       - name: Generate Release Keystore
@@ -161,7 +161,7 @@ jobs:
             -storepass "PetPop2026" -keypass "PetPop2026" \
             -dname "CN=PetPop, OU=Game, O=WingLok, L=HK, S=HK, C=HK"
 
-      - name: Configure Gradle Release Signing & Audio ProGuard Rules
+      - name: Configure Gradle Release Signing, Audio NoCompress & ProGuard Rules
         run: |
           cd temp-app
           echo "-keep class expo.modules.** { *; }" >> android/app/proguard-rules.pro
@@ -171,7 +171,7 @@ jobs:
           echo "-dontwarn expo.modules.**" >> android/app/proguard-rules.pro
           echo "-dontwarn com.google.android.exoplayer2.**" >> android/app/proguard-rules.pro
           echo "-dontwarn androidx.media3.**" >> android/app/proguard-rules.pro
-          node -e 'const fs=require("fs");let g=fs.readFileSync("android/app/build.gradle","utf8");g=g.replace(/shrinkResources true/g,"shrinkResources false");const s="\nandroid {\n  signingConfigs {\n    release {\n      storeFile file(\"petpop-release.keystore\")\n      storePassword \"PetPop2026\"\n      keyAlias \"petpop-key\"\n      keyPassword \"PetPop2026\"\n    }\n  }\n  buildTypes {\n    release {\n      signingConfig signingConfigs.release\n      shrinkResources false\n    }\n  }\n}\n";fs.writeFileSync("android/app/build.gradle",g+s);'
+          node -e 'const fs=require("fs");let g=fs.readFileSync("android/app/build.gradle","utf8");g=g.replace(/signingConfigs\s*\{/,"signingConfigs {\n        release {\n            storeFile file(\"petpop-release.keystore\")\n            storePassword \"PetPop2026\"\n            keyAlias \"petpop-key\"\n            keyPassword \"PetPop2026\"\n        }");g=g.replace(/(release\s*\{[\s\S]*?)signingConfig\s+signingConfigs\.debug/,"$1signingConfig signingConfigs.release");g=g.replace(/android\s*\{/,"android {\n    androidResources {\n        noCompress += [\"wav\", \"mp3\"]\n    }");fs.writeFileSync("android/app/build.gradle",g);'
 
       - name: Build Release AAB & APK
         run: |
