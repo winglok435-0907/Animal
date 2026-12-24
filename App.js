@@ -358,6 +358,198 @@ export default function App() {
     const existingRaw = await AsyncStorage.getItem(userKey);
     if (authMode === 'register') {
       if (existingRaw) { Alert.alert('帳號已存在', '此帳號已註冊，請切換至「登入恢復進度」！'); return; }
+      const newAcc = { id: cleanId, nickname: nicknameInput.trim() || `星際獵人_${cleanId.slice(-4)}`, type: contactType, password: passwordInput };
+      setAccount(newAcc);
+      await persistSave({ account: newAcc });
+      setScreen('starter');
+    } else {
+      if (!existingRaw) { Alert.alert('找不到帳號', '請先註冊新帳號。'); return; }
+      const savedData = JSON.parse(existingRaw);
+      if (savedData.account?.password && savedData.account.password !== passwordInput) { Alert.alert('密碼錯誤', '請重新確認密碼。'); return; }
+      await loadSaveData(userKey);
+      await AsyncStorage.setItem('scifi_pets_save_v2', existingRaw);
+    }
+  };
+
+  const handlePickStarter = async (petId) => {
+    playSfx('gacha');
+    Vibration.vibrate(80);
+    const baseSkin = `${petId}_base`;
+    setOwnedPets([petId]);
+    setOwnedSkins([baseSkin]);
+    setEquippedPet(petId);
+    setAvatarId(baseSkin);
+    await persistSave({ ownedPets: [petId], ownedSkins: [baseSkin], equippedPet: petId, avatarId: baseSkin });
+    setScreen('lobby');
+  };
+
+  const handleClaimDaily30 = async () => {
+    const today = new Date().toDateString();
+    if (lastDailyDate === today) { Alert.alert('今日已簽到', '明天再來領取下一日獎勵吧！'); return; }
+    const nextDay = (checkInDay % 30) + 1;
+    const rewardObj = DAILY_30_REWARDS[nextDay - 1];
+    const vip = getVipInfo(vipTier, vipPoints);
+    const totalAddCoins = rewardObj.coins + (vip.level > 0 ? vip.dailyCoins : 0);
+    const nextCoins = coins + totalAddCoins;
+    const nextItems = { ...items };
+    if (rewardObj.item) nextItems[rewardObj.item] = (nextItems[rewardObj.item] || 0) + 2;
+
+    setCoins(nextCoins);
+    setItems(nextItems);
+    setCheckInDay(nextDay);
+    setLastDailyDate(today);
+    playSfx('win');
+    Vibration.vibrate(100);
+    await persistSave({ coins: nextCoins, items: nextItems, checkInDay: nextDay, lastDailyDate: today });
+    Alert.alert(`🎉 第 ${nextDay} 日簽到成功！`, `獲得：${rewardObj.label}${vip.level > 0 ? `\n附贈【${vip.name}】每日 +${vip.dailyCoins} 金幣！` : ''}`);
+  };
+
+  const handleTopUp = async (pkg) => {
+    playSfx('win');
+    Vibration.vibrate(120);
+    const newCoins = coins + pkg.coins;
+    const newVip = vipPoints + pkg.vipPts;
+    setCoins(newCoins);
+    setVipPoints(newVip);
+    await persistSave({ coins: newCoins, vipPoints: newVip });
+    Alert.alert('購買成功', `已入帳 ${pkg.coins.toLocaleString()} 星際金幣！`);
+  };
+
+  const handleBuyVipCard = (card) => {
+    Alert.alert(`開通【${card.name}】`, `價格：HK$${card.hk}\n特權：${card.perk}\n\n確定立即開通嗎？`, [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '確定開通',
+        onPress: async () => {
+          playSfx('win');
+          const bonusCoins = coins + card.dailyCoins;
+          setVipTier(card.id);
+          setVipPoints(p => p + card.hk);
+          setCoins(bonusCoins);
+          await persistSave({ vipTier: card.id, vipPoints: vipPoints + card.hk, coins: bonusCoins });
+          Alert.alert('尊榮特權已啟動！', `已開通【${card.name}】，永久免廣告並領取首日 ${card.dailyCoins} 金幣！`);
+        }
+      }
+    ]);
+  };
+
+  const handleBuyShopItem = async (itemObj) => {
+    if (coins < itemObj.price) { Alert.alert('金幣不足', `購買【${itemObj.name}】需要 ${itemObj.price} 金幣！`); return; }
+    playSfx('click');
+    const newCoins = coins - itemObj.price;
+    const nextItems = { ...items, [itemObj.key]: (items[itemObj.key] || 0) + 1 };
+    setCoins(newCoins);
+    setItems(nextItems);
+    await persistSave({ coins: newCoins, items: nextItems });
+    Alert.alert('購買成功', `已獲得【${itemObj.name}】×1！`);
+  };
+
+  const handleEquipPetWithConfirm = (pet) => {
+    if (equippedPet === pet.id) return;
+    Alert.alert('更換出戰神獸', `確定要將出戰神獸更換為【${pet.name}】（奧義：${pet.skillName}）嗎？`, [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '確定更換',
+        onPress: async () => { playSfx('click'); setEquippedPet(pet.id); await persistSave({ equippedPet: pet.id }); }
+      }
+    ]);
+  };
+
+  const handleBuyPet = (pet) => {
+    if (coins < pet.price) { Alert.alert('金幣不足', `解鎖【${pet.name}】需要 ${pet.price} 金幣！`); return; }
+    Alert.alert('締結神獸契約', `確定花費 ${pet.price} 金幣解鎖【${pet.name}】並設為出戰嗎？`, [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '確定解鎖',
+        onPress: async () => {
+          playSfx('gacha');
+          const baseSkin = pet.skins[0].id;
+          const newCoins = coins - pet.price;
+          const newPets = [...ownedPets, pet.id];
+          const newSkins = [...new Set([...ownedSkins, baseSkin])];
+          setCoins(newCoins); setOwnedPets(newPets); setOwnedSkins(newSkins); setEquippedPet(pet.id);
+          await persistSave({ coins: newCoins, ownedPets: newPets, ownedSkins: newSkins, equippedPet: pet.id });
+        }
+      }
+    ]);
+  };
+
+  const handleBuyOrEquipSkin = (pet, skin) => {
+    const isOwnedSkin = ownedSkins.includes(skin.id);
+    if (!isOwnedSkin && !ownedPets.includes(pet.id)) { Alert.alert('尚未解鎖神獸', `請先解鎖【${pet.name}】本體！`); return; }
+    if (!isOwnedSkin && coins < skin.price) { Alert.alert('金幣不足', `解鎖【${skin.name}】需要 ${skin.price} 金幣！`); return; }
+
+    Alert.alert(
+      isOwnedSkin ? '確認更換造型' : '確認解鎖並穿戴造型',
+      isOwnedSkin ? `確定要為【${pet.name}】換上造型【${skin.name}】嗎？` : `確定花費 ${skin.price} 金幣解鎖【${pet.name} · ${skin.name}】嗎？`,
+      [
+        { text: '取消', style: 'cancel' },
+        {
+          text: '確定更換',
+          onPress: async () => {
+            playSfx('ult');
+            Vibration.vibrate(120);
+            let newCoins = coins;
+            let newSkins = [...ownedSkins];
+            if (!isOwnedSkin) { newCoins = coins - skin.price; newSkins.push(skin.id); setCoins(newCoins); setOwnedSkins(newSkins); }
+            const nextEq = { ...equippedSkins, [pet.id]: skin.id };
+            setEquippedSkins(nextEq); setEquippedPet(pet.id);
+            await persistSave({ coins: newCoins, ownedSkins: newSkins, equippedSkins: nextEq, equippedPet: pet.id });
+            setSkinShowcase({ pet, skin });
+          }
+        }
+      ]
+    );
+  };
+
+  const handleGachaPull = async (times = 1) => {
+    const cost = times === 1 ? 300 : 2700;
+    if (coins < cost) { Alert.alert('金幣不足', `抽卡需要 ${cost} 金幣！`); return; }
+    let curCoins = coins - cost;
+    let curPity = gachaPity;
+    let curPets = [...ownedPets];
+    let curSkins = [...ownedSkins];
+    const pulledRewards = [];
+
+    for (let i = 0; i < times; i++) {
+      curPity += 1;
+      const roll = Math.random();
+      let chosenPet = null;
+      if (curPity >= 20 || roll < 0.06) {
+        curPity = 0;
+        const mythics = PETS.filter(p => p.rarity === 'mythic');
+        chosenPet = mythics[Math.floor(Math.random() * mythics.length)];
+      } else if (roll < 0.30) {
+        const rares = PETS.filter(p => p.rarity === 'rare');
+        chosenPet = rares[Math.floor(Math.random() * rares.length)];
+      } else {
+        const commons = PETS.filter(p => p.rarity === 'common');
+        chosenPet = commons[Math.floor(Math.random() * commons.length)];
+      }
+
+      if (!curPets.includes(chosenPet.id)) {
+        curPets.push(chosenPet.id); curSkins.push(chosenPet.skins[0].id);
+        pulledRewards.push({ title: `新神獸·${chosenPet.name}`, img: chosenPet.skins[0].id, rarity: chosenPet.rarity });
+      } else {
+        const lockedSkins = chosenPet.skins.filter(s => !curSkins.includes(s.id));
+        if (lockedSkins.length > 0) {
+          const s = lockedSkins[0]; curSkins.push(s.id);
+          pulledRewards.push({ title: `造型·${s.name}`, img: s.id, rarity: chosenPet.rarity });
+        } else {
+          curCoins += 220;
+          pulledRewards.push({ title: `${chosenPet.name}碎片+220幣`, img: chosenPet.skins[0].id, rarity: 'common' });
+        }
+      }
+    }
+
+    const nextTasks = { ...taskProgress, gachaCount: (taskProgress.gachaCount || 0) + times };
+    setCoins(curCoins); setGachaPity(curPity); setOwnedPets(curPets); setOwnedSkins(curSkins);
+    setTaskProgress(nextTasks); setGachaResultModal(pulledRewards); setGachaPhase('summoning');
+    playSfx('gacha'); Vibration.vibrate(140);
+    await persistSave({ coins: curCoins, gachaPity: curPity, ownedPets: curPets, ownedSkins: curSkins, taskProgress: nextTasks });
+
+    setTimeout(() => { playSfx('win'); Vibration.vibrate(160); setGachaPhase('revealed'); }, 2000);
+  };
   const createInitialBoard = (lvObj) => {
     const grid = [];
     for (let r = 0; r < GRID_SIZE; r++) {
@@ -1601,7 +1793,6 @@ if (screen === 'starter') {
       </SafeAreaView>
     </ImageBackground>
   );
-}
 }
 const styles = StyleSheet.create({
   fullScreen: { flex: 1, width: '100%', height: '100%' },
