@@ -298,7 +298,6 @@ export default function App() {
         sfxPoolRef.current[key] = sound;
       }
     } catch (e) {
-      Alert.alert('音效檔讀取異常', `${key}: ${e.message}`);
     }
   };
   const loadSaveData = async (specificKey = 'scifi_pets_save_v2') => {
@@ -1368,7 +1367,7 @@ if (screen === 'starter') {
                   {idx < reversedLevels.length - 1 && (
                     <View style={[styles.windingConnector, { transform: [{ translateX: waveX * 0.5 }] }]} />
                   )}
-                  <View style={{ transform: [{ translateX: waveX }], alignItems: 'center' }}>
+                  <View style={{ marginLeft: waveX * 1.6, alignItems: 'center', zIndex: 10 }}>
                     {friendHere && (
                       <View style={styles.mapFriendBadge}>
                         <Image source={ASSETS[friendHere.avatar]} style={styles.mapFriendImg} />
