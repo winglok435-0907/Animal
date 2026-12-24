@@ -35,6 +35,8 @@ jobs:
           mkdir -p temp-app/assets
           cp *.jpg temp-app/assets/ 2>/dev/null || true
           cp *.JPG temp-app/assets/ 2>/dev/null || true
+          convert temp-app/assets/loading_bg.JPG -resize 1080x temp-app/assets/loading_bg.JPG || true
+          convert temp-app/assets/map_bg.JPG -resize 1080x temp-app/assets/map_bg.JPG || true
 
           node -e '
           const fs = require("fs");
@@ -101,8 +103,8 @@ jobs:
 
       - name: Install Dependencies & Prebuild Android
         run: |
-          cd temp-app
-          npx expo install expo-av expo-asset @react-native-async-storage/async-storage
+          cd temp-app 
+          npx expo install expo-av expo-asset expo-file-system @react-native-async-storage/async-storage
           node -e 'const fs=require("fs");fs.writeFileSync("metro.config.js","const {getDefaultConfig}=require(\"expo/metro-config\");const c=getDefaultConfig(__dirname);c.resolver.assetExts.push(\"JPG\");module.exports=c;");'
 
 
