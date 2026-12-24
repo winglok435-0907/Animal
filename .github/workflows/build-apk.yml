@@ -103,6 +103,9 @@ jobs:
         run: |
           cd temp-app
           npx expo install expo-av expo-asset @react-native-async-storage/async-storage
+          node -e 'const fs=require("fs");fs.writeFileSync("metro.config.js","const {getDefaultConfig}=require(\"expo/metro-config\");const c=getDefaultConfig(__dirname);c.resolver.assetExts.push(\"JPG\");module.exports=c;");'
+
+
           node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="科幻神獸消消樂";j.expo.assetBundlePatterns=["**/*"];j.expo.android=j.expo.android||{};j.expo.android.package="com.winglok.scifipets";fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
           npx expo prebuild --platform android --no-install
 
