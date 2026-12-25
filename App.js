@@ -1298,7 +1298,7 @@ if (screen === 'starter') {
                 </View>
               </View>
             </TouchableOpacity>
-               <View style={styles.boardBox}
+              <View style={styles.boardBox} collapsable={false}>
               {board.map((row, r) => (
                 <View key={r} style={styles.boardRow}>
                   {row.map((cell, c) => {
