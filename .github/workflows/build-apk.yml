@@ -26,7 +26,7 @@ jobs:
       - name: Install ImageMagick for Icon Generation
         run: |
           sudo apt-get update
-          sudo apt-get install -y imagemagick
+          sudo apt-get install -y imagemagick libheif-examples
 
       - name: Create Expo Project, Copy 39 Images & Generate 10 Audio Tracks
         run: |
@@ -35,8 +35,8 @@ jobs:
           mkdir -p temp-app/assets
           cp *.jpg temp-app/assets/ 2>/dev/null || true
           cp *.JPG temp-app/assets/ 2>/dev/null || true
-          ffmpeg -y -i temp-app/assets/loading_bg.JPG -vf "scale=1080:-2" -q:v 3 temp-app/assets/loading_bg.JPG || true
-          ffmpeg -y -i temp-app/assets/map_bg.JPG -vf "scale=1080:-2" -q:v 3 temp-app/assets/map_bg.JPG || true
+          (heif-convert temp-app/assets/loading_bg.JPG temp-app/assets/l_tmp.jpg || cp temp-app/assets/loading_bg.JPG temp-app/assets/l_tmp.jpg) && convert temp-app/assets/l_tmp.jpg -resize 1080x temp-app/assets/loading_bg.JPG || true
+          (heif-convert temp-app/assets/map_bg.JPG temp-app/assets/m_tmp.jpg || cp temp-app/assets/map_bg.JPG temp-app/assets/m_tmp.jpg) && convert temp-app/assets/m_tmp.jpg -resize 1080x temp-app/assets/map_bg.JPG || true
           node -e '
           const fs = require("fs");
           const SR = 22050;
