@@ -10,9 +10,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const { width: W, height: H } = Dimensions.get('window');
 const GRID_SIZE = 7;
 const TILE_SIZE = Math.floor((W - 36) / GRID_SIZE);
-const AnimatedTileCell = ({ cell, isSel, hitColor, onPress }) => {
+const AnimatedTileCell = ({ cell, isSel, hitColor, onPress, onSwipe }) => {
   const dropAnim = useRef(new Animated.Value(-TILE_SIZE * 1.5)).current;
   const scaleAnim = useRef(new Animated.Value(0.5)).current;
+  const touchStart = useRef(null);
 
   useEffect(() => {
     dropAnim.setValue(-TILE_SIZE * 1.5);
@@ -27,6 +28,16 @@ const AnimatedTileCell = ({ cell, isSel, hitColor, onPress }) => {
     <TouchableOpacity
       activeOpacity={0.85}
       onPress={onPress}
+      onPressIn={(e) => { touchStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}
+      onPressOut={(e) => {
+        if (!touchStart.current || !onSwipe) return;
+        const dx = e.nativeEvent.pageX - touchStart.current.x;
+        const dy = e.nativeEvent.pageY - touchStart.current.y;
+        touchStart.current = null;
+        if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
+        if (Math.abs(dx) > Math.abs(dy)) onSwipe(0, dx > 0 ? 1 : -1);
+        else onSwipe(dy > 0 ? 1 : -1, 0);
+      }}
       style={[
         styles.tileCell,
         isSel && styles.tileSelected,
@@ -896,20 +907,26 @@ export default function App() {
     playSfx('ult');
     triggerScreenShake();
 
-    ultSlideAnim.setValue(-W);
-    ultScaleAnim.setValue(0.65);
+    ultSlideAnim.setValue(0);
+    ultScaleAnim.setValue(0.5);
     Animated.sequence([
-      Animated.parallel([
-        Animated.spring(ultSlideAnim, { toValue: 0, friction: 6, tension: 70, useNativeDriver: true }),
-        Animated.timing(ultScaleAnim, { toValue: 1.18, duration: 480, useNativeDriver: true }),
-      ]),
-      Animated.timing(ultScaleAnim, { toValue: 1.05, duration: 1500, useNativeDriver: true }),
-      Animated.timing(ultSlideAnim, { toValue: W, duration: 300, useNativeDriver: true }),
+      Animated.spring(ultScaleAnim, { toValue: 1.15, friction: 5, tension: 75, useNativeDriver: true }),
+      Animated.timing(ultScaleAnim, { toValue: 1.02, duration: 750, useNativeDriver: true }),
     ]).start();
 
-    await new Promise(res => setTimeout(res, 2300));
-    setUltAnimActive(false);
+    await new Promise(res => setTimeout(res, 1250));
+    ultSlideAnim.setValue(1);
+    ultScaleAnim.setValue(0.1);
+    playSfx('bomb');
+    Animated.timing(ultScaleAnim, {
+      toValue: 1.35,
+      duration: 850,
+      easing: Easing.out(Easing.exp),
+      useNativeDriver: true,
+    }).start();
 
+    await new Promise(res => setTimeout(res, 950));
+    setUltAnimActive(false);
     const targets = [];
     const addTarget = (r, c, layer = 1) => {
       if (r >= 0 && r < GRID_SIZE && c >= 0 && c < GRID_SIZE) targets.push({ r, c, layer });
@@ -1282,7 +1299,7 @@ if (screen === 'starter') {
               </View>
             </TouchableOpacity>
 
-            <View style={styles.boardBox} {...boardPanResponder.panHandlers}>
+            <View style={styles.boardBox} 
               {board.map((row, r) => (
                 <View key={r} style={styles.boardRow}>
                   {row.map((cell, c) => {
@@ -1295,6 +1312,7 @@ if (screen === 'starter') {
                         isSel={isSel}
                         hitColor={hitCells[`${r}_${c}`]}
                         onPress={() => handleTilePress(r, c)}
+                        onSwipe={(dr, dc) => attemptSwap(r, c, r + dr, c + dc)}
                       />
                     );
                   })}
@@ -1311,23 +1329,44 @@ if (screen === 'starter') {
               ))}
             </ScrollView>
 
-            {ultAnimActive && ultPetData && (
-              <View style={styles.ultCutinBackdrop}>
-                <Animated.View style={[styles.ultCutinBanner, { borderColor: ultPetData.color, transform: [{ translateX: ultSlideAnim }] }]}>
-                  <Animated.Image source={ASSETS[ultPetData.activeSkinId]} style={[styles.ultCutinImg, { transform: [{ scale: ultScaleAnim }] }]} />
-                  <View style={styles.ultCutinTextBox}>
-                    <Text style={styles.ultCutinTag}>⚡ {ultPetData.ultTag} ⚡</Text>
-                    <Text style={[styles.ultCutinName, { color: ultPetData.color }]}>{ultPetData.skillName}</Text>
-                    <Text style={styles.ultCutinDesc}>{ultPetData.skillDesc}</Text>
-                    <Text style={styles.ultSlashFx}>
-                      {ultPetData.ultFx === 'claw' ? '💢 紫紅霓虹雙爪撕裂！' : ultPetData.ultFx === 'fire' ? '🔥 蒼穹烈焰吐息橫掃！' : ultPetData.ultFx === 'lightning' ? '⚡ 九天雷電狂襲！' : '💥 震天裂地衝擊！'}
-                    </Text>
+ {ultAnimActive && ultPetData && (
+              <View pointerEvents="none" style={{ ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(3, 5, 20, 0.86)', justifyContent: 'center', alignItems: 'center', zIndex: 60 }}>
+                <Animated.View style={{ position: 'absolute', width: W * 0.86, height: W * 0.86, borderRadius: W * 0.43, borderWidth: 3, borderColor: ultPetData.color, borderStyle: 'dashed', transform: [{ rotate: spinDeg }] }} />
+                <Animated.View style={{ position: 'absolute', width: W * 0.68, height: W * 0.68, borderRadius: W * 0.34, borderWidth: 2, borderColor: '#FFD700', transform: [{ rotate: revSpinDeg }] }} />
+
+                <Animated.View style={{ alignItems: 'center', opacity: ultSlideAnim.interpolate({ inputRange: Array.of(0, 1), outputRange: [1, 0] }), transform: [{ scale: ultScaleAnim }] }}>
+                  <View style={{ padding: 6, borderRadius: 34, borderWidth: 3.5, borderColor: '#FFD700', backgroundColor: '#090D24' }}>
+                    <Image source={ASSETS[ultPetData.activeSkinId]} style={{ width: 210, height: 210, borderRadius: 28 }} />
                   </View>
+                  <View style={{ marginTop: 16, backgroundColor: 'rgba(10,16,40,0.95)', borderTopWidth: 2, borderBottomWidth: 2, borderColor: ultPetData.color, paddingVertical: 8, paddingHorizontal: 24, alignItems: 'center' }}>
+                    <Text style={{ color: '#FFD700', fontSize: 11, fontWeight: '900', letterSpacing: 2 }}>✦ OVERDRIVE · 奧義覺醒 ✦</Text>
+                    <Text style={{ color: ultPetData.color, fontSize: 28, fontWeight: '900' }}>【{ultPetData.skillName}】</Text>
+                  </View>
+                </Animated.View>
+
+                <Animated.View style={{ ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', opacity: ultSlideAnim }}>
+                  {ultPetData.ultFx === 'claw' ? (
+                    <>
+                      <Animated.View style={{ position: 'absolute', width: W * 1.3, height: 14, backgroundColor: ultPetData.color, borderRadius: 7, transform: [{ rotate: '-35deg' }, { translateY: -45 }, { scaleX: ultScaleAnim }] }} />
+                      <Animated.View style={{ position: 'absolute', width: W * 1.3, height: 18, backgroundColor: '#FFFFFF', borderRadius: 9, transform: [{ rotate: '-35deg' }, { scaleX: ultScaleAnim }] }} />
+                      <Animated.View style={{ position: 'absolute', width: W * 1.3, height: 14, backgroundColor: ultPetData.color, borderRadius: 7, transform: [{ rotate: '-35deg' }, { translateY: 45 }, { scaleX: ultScaleAnim }] }} />
+                    </>
+                  ) : ultPetData.ultFx === 'fire' || ultPetData.ultFx === 'lightning' ? (
+                    <View style={{ flexDirection: 'row', gap: 28, height: H * 0.78, alignItems: 'center' }}>
+                      {[0, 1, 2].map(idx => (
+                        <Animated.View key={idx} style={{ width: 32, height: '100%', backgroundColor: idx === 1 ? '#FFD700' : ultPetData.color, borderRadius: 16, opacity: 0.9, transform: [{ scaleY: ultScaleAnim }] }} />
+                      ))}
+                    </View>
+                  ) : (
+                    <>
+                      <Animated.View style={{ position: 'absolute', width: W * 0.75, height: W * 0.75, borderRadius: W * 0.375, borderWidth: 14, borderColor: ultPetData.color, transform: [{ scale: ultScaleAnim }] }} />
+                      <Animated.View style={{ position: 'absolute', width: W * 0.5, height: W * 0.5, borderRadius: W * 0.25, borderWidth: 8, borderColor: '#FFD700', transform: [{ scale: ultScaleAnim }] }} />
+                    </>
+                  )}
                 </Animated.View>
               </View>
             )}
-
-            <Modal visible={!!battleResult} transparent animationType="fade">
+              <Modal visible={!!battleResult} transparent animationType="fade">
               <View style={styles.modalBackdrop}>
                 <View style={styles.resultCard}>
                   <Text style={styles.resultTitle}>{battleResult?.win ? '🎉 星際關卡勝利！' : '💫 步數耗盡'}</Text>
