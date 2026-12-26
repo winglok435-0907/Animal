@@ -108,14 +108,12 @@ const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
             convert -size 48x48 xc:"#0B0F2F" -fill "#00F5D4" -gravity center -pointsize 28 -annotate 0 "神" temp-app/assets/favicon.png
           fi
 
-      - name: Install Dependencies & Prebuild Android
+ - name: Install Dependencies & Prebuild Android
         run: |
-          cd temp-app 
+          cd temp-app
           npx expo install expo-av expo-asset expo-file-system @react-native-async-storage/async-storage
-          node -e 'const fs=require("fs");fs.writeFileSync("metro.config.js","const {getDefaultConfig}=require(\"expo/metro-config\");const c=getDefaultConfig(__dirname);c.resolver.assetExts.push(\"JPG\");module.exports=c;");'
-
-
-          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="科幻神獸消消樂";j.expo.assetBundlePatterns=["**/*"];j.expo.android=j.expo.android||{};j.expo.android.package="com.winglok.scifipets";fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
+          node -e 'const fs=require("fs");fs.writeFileSync("metro.config.js","const {getDefaultConfig}=require(\"expo/metro-config\");const c=getDefaultConfig(__dirname);c.resolver.assetExts.push(\"JPG\",\"PNG\",\"WAV\");module.exports=c;");'
+          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json","utf8"));j.expo.name="科幻神獸消消樂";j.expo.slug="scifi-beast-match3";j.expo.orientation="portrait";j.expo.android={package:"com.winglok.scifibeastmatch3",versionCode:1,adaptiveIcon:{foregroundImage:"./assets/adaptive-icon.png",backgroundColor:"#0B0F2F"}};fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
           npx expo prebuild --platform android --no-install
 
       - name: Generate Release Keystore
