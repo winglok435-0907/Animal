@@ -71,11 +71,11 @@ jobs:
             const n = Math.floor(SR * dur);
             const out = [];
             for (let i = 0; i < n; i++) {
-              const t = i / SR;
-              const env = Math.exp(-decay * t) * Math.min(1, t * 80);
-              const w = saw ? (2 * ((freq * t) % 1) - 1) : (Math.sin(2 * Math.PI * freq * t) + 0.3 * Math.sin(4 * Math.PI * freq * t));
-              out.push(w * vol * env);
+const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
+              out.push(s * env * vol);
             }
+            return out;
+          }
             return out;
           }
           saveWav("sfx_click.wav", tone(880, 0.08, 0.85, 25));
