@@ -25,8 +25,9 @@ jobs:
 
       - name: Install ImageMagick for Icon Generation
         run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick libheif-examples
+sudo apt-get update
+          sudo apt-get install -y imagemagick
+
       - name: Create Expo Project, Copy 39 Images & Generate 10 Audio Tracks
         run: |
           npx create-expo-app@latest temp-app --template blank@sdk-52 --yes
@@ -34,8 +35,7 @@ jobs:
           mkdir -p temp-app/assets
           cp *.jpg temp-app/assets/ 2>/dev/null || true
           cp *.JPG temp-app/assets/ 2>/dev/null || true
-         
-         node -e '
+          node -e '
           const fs = require("fs");
           const w=360,h=640,b=Buffer.alloc(54+w*h*3);
           b.write("BM");b.writeUInt32LE(b.length,2);b.writeUInt32LE(54,10);
