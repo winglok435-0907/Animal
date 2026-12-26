@@ -25,7 +25,7 @@ jobs:
 
       - name: Install ImageMagick for Icon Generation
         run: |
-sudo apt-get update
+          sudo apt-get update
           sudo apt-get install -y imagemagick
 
       - name: Create Expo Project, Copy 39 Images & Generate 10 Audio Tracks
