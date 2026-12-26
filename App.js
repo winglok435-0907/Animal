@@ -11,18 +11,36 @@ const { width: W, height: H } = Dimensions.get('window');
 const GRID_SIZE = 7;
 const TILE_SIZE = Math.floor((W - 36) / GRID_SIZE);
 const AnimatedTileCell = ({ cell, isSel, hitColor, onPress, onSwipe }) => {
-  const dropAnim = useRef(new Animated.Value(-TILE_SIZE * 1.5)).current;
-  const scaleAnim = useRef(new Animated.Value(0.5)).current;
+  const dropAnim = useRef(new Animated.Value(-TILE_SIZE * 3.8)).current;
+  const shatterAnim = useRef(new Animated.Value(0)).current;
   const touchStart = useRef(null);
 
   useEffect(() => {
-    dropAnim.setValue(-TILE_SIZE * 1.5);
-    scaleAnim.setValue(0.55);
-    Animated.parallel([
-      Animated.spring(dropAnim, { toValue: 0, friction: 5, tension: 68, useNativeDriver: true }),
-      Animated.spring(scaleAnim, { toValue: 1, friction: 5, tension: 85, useNativeDriver: true }),
-    ]).start();
+    dropAnim.setValue(-TILE_SIZE * 3.8);
+    shatterAnim.setValue(0);
+    Animated.timing(dropAnim, {
+      toValue: 0,
+      duration: 380,
+      easing: Easing.out(Easing.bounce),
+      useNativeDriver: true,
+    }).start();
   }, [cell.id]);
+
+  useEffect(() => {
+    if (hitColor) {
+      Animated.timing(shatterAnim, {
+        toValue: 1,
+        duration: 550,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [hitColor]);
+
+  const shatterY = shatterAnim.interpolate({ inputRange: Array.of(0, 1), outputRange: [0, 48] });
+  const shatterRotate = shatterAnim.interpolate({ inputRange: Array.of(0, 1), outputRange: ['0deg', '28deg'] });
+  const shatterScale = shatterAnim.interpolate({ inputRange: Array.of(0, 0.3, 1), outputRange: [1, 1.15, 0.25] });
+  const shatterOpacity = shatterAnim.interpolate({ inputRange: Array.of(0, 0.7, 1), outputRange: [1, 0.85, 0.1] });
 
   return (
     <TouchableOpacity
@@ -44,20 +62,53 @@ const AnimatedTileCell = ({ cell, isSel, hitColor, onPress, onSwipe }) => {
         cell.obs === 1 && styles.obsWood,
         cell.obs === 2 && styles.obsStone,
         cell.obs === 3 && styles.obsIron,
-        hitColor && { borderWidth: 3, borderColor: '#FFD700', backgroundColor: hitColor },
+        hitColor && { borderWidth: 2, borderColor: '#FFD700', backgroundColor: 'rgba(255,71,87,0.25)' },
       ]}
     >
-      <Animated.View style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', transform: [{ translateY: dropAnim }, { scale: hitColor ? 1.15 : scaleAnim }] }}>
-        {cell.isMouse ? (
-          <Text style={{ fontSize: 26 }}>🐭</Text>
+      <Animated.View
+        style={{
+          width: '100%',
+          height: '100%',
+          justifyContent: 'center',
+          alignItems: 'center',
+          opacity: hitColor ? shatterOpacity : 1,
+          transform: [
+            { translateY: hitColor ? shatterY : dropAnim },
+            { rotate: hitColor ? shatterRotate : '0deg' },
+            { scale: hitColor ? shatterScale : 1 },
+          ],
+        }}
+      >
+ {cell.isMouse ? (
+          <Text style={{ fontSize: 28 }}>🐭</Text>
+        ) : cell.special === 'blackhole' ? (
+          <View style={{ width: '92%', height: '92%', borderRadius: 22, backgroundColor: '#1E1B4B', borderWidth: 2.5, borderColor: '#E879F9', justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={{ fontSize: 30 }}>🌀</Text>
+          </View>
+        ) : cell.special === 'bomb' ? (
+          <View style={{ width: '92%', height: '92%', borderRadius: 16, backgroundColor: '#450A0A', borderWidth: 2.5, borderColor: '#FF4757', justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={{ fontSize: 30 }}>💣</Text>
+          </View>
+        ) : cell.special === 'row' ? (
+          <View style={{ width: '92%', height: '92%', borderRadius: 14, backgroundColor: '#083344', borderWidth: 2.5, borderColor: '#00F5D4', justifyContent: 'center', alignItems: 'center' }}>
+            <View style={{ position: 'absolute', width: '96%', height: 6, backgroundColor: '#00F5D4', borderRadius: 3 }} />
+            <Text style={{ fontSize: 24 }}>↔️</Text>
+          </View>
+        ) : cell.special === 'col' ? (
+          <View style={{ width: '92%', height: '92%', borderRadius: 14, backgroundColor: '#2E1065', borderWidth: 2.5, borderColor: '#FFD700', justifyContent: 'center', alignItems: 'center' }}>
+            <View style={{ position: 'absolute', width: 6, height: '96%', backgroundColor: '#FFD700', borderRadius: 3 }} />
+            <Text style={{ fontSize: 24 }}>↕️</Text>
+          </View>
         ) : cell.type ? (
           <Image source={ASSETS[`${cell.type}_base`]} style={styles.tileImg} />
         ) : null}
-        {cell.special === 'row' && <View style={styles.spBadge}><Text style={styles.spText}>↔️</Text></View>}
-        {cell.special === 'col' && <View style={styles.spBadge}><Text style={styles.spText}>↕️</Text></View>}
-        {cell.special === 'bomb' && <View style={styles.spBadge}><Text style={styles.spText}>💥</Text></View>}
-        {cell.special === 'blackhole' && <View style={styles.spBadge}><Text style={styles.spText}>🌀</Text></View>}
-        {hitColor && <View style={styles.hitBurstOverlay}><Text style={{ fontSize: 22 }}>💥</Text></View>}
+        {hitColor && (
+          <View style={styles.hitBurstOverlay}>
+            <View style={{ position: 'absolute', width: '120%', height: 2.5, backgroundColor: '#FFD700', transform: [{ rotate: '45deg' }] }} />
+            <View style={{ position: 'absolute', width: '120%', height: 2.5, backgroundColor: '#FF4757', transform: [{ rotate: '-45deg' }] }} />
+            <Text style={{ fontSize: 20 }}>💥</Text>
+          </View>
+        )}
         {cell.obs > 0 && (
           <View style={styles.obsOverlay}>
             <Text style={styles.obsLabel}>{cell.obs === 3 ? '⛓️' : cell.obs === 2 ? '🪨' : '📦'}</Text>
@@ -765,7 +816,7 @@ export default function App() {
             totalEliminated++;
             if (grid[r][c].type === currentLevelObj.targetAnimal) totalAnimalAdd++;
             totalScoreAdd += 60 * stepCombo;
-            totalManaAdd += 6;
+            totalManaAdd += 2;
             grid[r][c].type = null;
             [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dr, dc]) => {
               const nr = r + dr, nc = c + dc;
@@ -816,6 +867,7 @@ export default function App() {
     setMana(m => Math.min(100, m + totalManaAdd));
     setProgAnimal(p => p + totalAnimalAdd);
     setProgObs(p => p + totalObsAdd);
+    if (!grid.some(r => r.some(c => c.obs > 0))) setProgObs(p => Math.max(p, 99));
     setProgMouse(p => p + totalMouseAdd);
     if (totalEliminated > 0) {
       setTaskProgress(tp => {
@@ -857,24 +909,58 @@ export default function App() {
       triggerScreenShake();
       playSfx('bomb');
 
+      const hitMap = {};
+      let fusionObs = O;
+      const clearCell = (rr, cc) => {
+        if (rr < 0 || rr >= GRID_SIZE || cc < 0 || cc >= GRID_SIZE || nextGrid[rr][cc].isMouse) return;
+        hitMap[`${rr}_${cc}`] = '#FFD700';
+        if (nextGrid[rr][cc].obs > 0) fusionObs += 1;
+        nextGrid[rr][cc].obs = 0;
+        nextGrid[rr][cc].type = null;
+        nextGrid[rr][cc].special = null;
+      };
+
       if (sp1 === 'blackhole' && sp2 === 'blackhole') {
-        for (let rr = 0; rr < GRID_SIZE; rr++) for (let cc = 0; cc < GRID_SIZE; cc++) {
-          if (!nextGrid[rr][cc].isMouse) { nextGrid[rr][cc].obs = 0; nextGrid[rr][cc].type = null; }
-        }
+        for (let rr = 0; rr < GRID_SIZE; rr++) for (let cc = 0; cc < GRID_SIZE; cc++) clearCell(rr, cc);
       } else if (sp1 === 'blackhole' || sp2 === 'blackhole') {
         const targetT = sp1 === 'blackhole' ? nextGrid[r2][c2].type : nextGrid[r1][c1].type;
+        clearCell(r1, c1);
+        clearCell(r2, c2);
         for (let rr = 0; rr < GRID_SIZE; rr++) for (let cc = 0; cc < GRID_SIZE; cc++) {
-          if (nextGrid[rr][cc].type === targetT) nextGrid[rr][cc].special = Math.random() > 0.5 ? 'row' : 'col';
+          if (nextGrid[rr][cc].type === targetT) {
+            for (let i = 0; i < GRID_SIZE; i++) clearCell(rr, i);
+          }
         }
       } else {
         for (let d = -1; d <= 1; d++) {
           for (let i = 0; i < GRID_SIZE; i++) {
-            if (r2 + d >= 0 && r2 + d < GRID_SIZE && !nextGrid[r2 + d][i].isMouse) { nextGrid[r2 + d][i].obs = 0; nextGrid[r2 + d][i].type = null; }
-            if (c2 + d >= 0 && c2 + d < GRID_SIZE && !nextGrid[i][c2 + d].isMouse) { nextGrid[i][c2 + d].obs = 0; nextGrid[i][c2 + d].type = null; }
+            clearCell(r2 + d, i);
+            clearCell(i, c2 + d);
           }
         }
       }
-      setBoard(nextGrid);
+
+      if (fusionObs > 0) setProgObs(prev => prev + fusionObs);
+      setHitCells(hitMap);
+      setBoard(nextGrid.map(r => r.map(x => ({ ...x }))));
+      await new Promise(res => setTimeout(res, 500));
+      setHitCells({});
+
+      for (let c = 0; c < GRID_SIZE; c++) {
+        let wr = GRID_SIZE - 1;
+        for (let r = GRID_SIZE - 1; r >= 0; r--) {
+          if (nextGrid[r][c].type !== null) {
+            nextGrid[wr][c] = { ...nextGrid[r][c] };
+            if (wr !== r) nextGrid[r][c].type = null;
+            wr--;
+          }
+        }
+        for (let r = wr; r >= 0; r--) {
+          nextGrid[r][c] = { id: `f_${r}_${c}_${Math.random()}`, type: TILE_TYPES[Math.floor(Math.random() * TILE_TYPES.length)], special: null, obs: 0, isMouse: false };
+        }
+      }
+
+      setBoard(nextGrid.map(r => r.map(x => ({ ...x }))));
       await resolveBoardCascade(nextGrid, 3);
       setIsBusy(false);
       return;
@@ -1328,21 +1414,34 @@ if (screen === 'starter') {
               ))}
             </ScrollView>
 
- {ultAnimActive && ultPetData && (
-              <View pointerEvents="none" style={{ ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(3, 5, 20, 0.86)', justifyContent: 'center', alignItems: 'center', zIndex: 60 }}>
-                <Animated.View style={{ position: 'absolute', width: W * 0.86, height: W * 0.86, borderRadius: W * 0.43, borderWidth: 3, borderColor: ultPetData.color, borderStyle: 'dashed', transform: [{ rotate: spinDeg }] }} />
-                <Animated.View style={{ position: 'absolute', width: W * 0.68, height: W * 0.68, borderRadius: W * 0.34, borderWidth: 2, borderColor: '#FFD700', transform: [{ rotate: revSpinDeg }] }} />
+{ultAnimActive && ultPetData && (
+              <View pointerEvents="none" style={{ ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(3, 5, 18, 0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 60 }}>
+                {/* 第一階段：神獸雙腳抓地、踏碎地面光陣並向前咆哮撲擊（無圓框） */}
+                <Animated.View
+                  style={{
+                    alignItems: 'center',
+                    opacity: ultSlideAnim.interpolate({ inputRange: Array.of(0, 1), outputRange: [1, 0] }),
+                    transform: [
+                      { scale: ultScaleAnim.interpolate({ inputRange: Array.of(0.5, 1.15), outputRange: [0.85, 1.32] }) },
+                      { translateY: ultScaleAnim.interpolate({ inputRange: Array.of(0.5, 1.15), outputRange: [35, -18] }) },
+                    ],
+                  }}
+                >
+                  {/* 腳下踏地衝擊波光環（模擬雙腳抓地蓄力） */}
+                  <View style={{ position: 'absolute', bottom: 48, width: W * 0.82, height: 42, borderRadius: 21, borderWidth: 3, borderColor: ultPetData.color, backgroundColor: 'rgba(255,215,0,0.18)', transform: [{ scaleY: 0.45 }] }} />
+                  <View style={{ position: 'absolute', bottom: 44, width: W * 0.95, height: 50, borderRadius: 25, borderWidth: 2, borderColor: '#FFD700', borderStyle: 'dashed', transform: [{ scaleY: 0.4 }] }} />
 
-                <Animated.View style={{ alignItems: 'center', opacity: ultSlideAnim.interpolate({ inputRange: Array.of(0, 1), outputRange: [1, 0] }), transform: [{ scale: ultScaleAnim }] }}>
-                  <View style={{ padding: 6, borderRadius: 34, borderWidth: 3.5, borderColor: '#FFD700', backgroundColor: '#090D24' }}>
-                    <Image source={ASSETS[ultPetData.activeSkinId]} style={{ width: 210, height: 210, borderRadius: 28 }} />
-                  </View>
-                  <View style={{ marginTop: 16, backgroundColor: 'rgba(10,16,40,0.95)', borderTopWidth: 2, borderBottomWidth: 2, borderColor: ultPetData.color, paddingVertical: 8, paddingHorizontal: 24, alignItems: 'center' }}>
-                    <Text style={{ color: '#FFD700', fontSize: 11, fontWeight: '900', letterSpacing: 2 }}>✦ OVERDRIVE · 奧義覺醒 ✦</Text>
+                  {/* 完整無遮擋神獸猛撲向前 */}
+                  <Image source={ASSETS[ultPetData.activeSkinId]} style={{ width: W * 0.78, height: W * 0.78, borderRadius: 24 }} resizeMode="contain" />
+
+                  {/* 咆哮聲浪與奧義銘牌 */}
+                  <View style={{ marginTop: 6, backgroundColor: 'rgba(10,16,40,0.95)', borderTopWidth: 2.5, borderBottomWidth: 2.5, borderColor: ultPetData.color, paddingVertical: 8, paddingHorizontal: 26, alignItems: 'center' }}>
+                    <Text style={{ color: '#FFD700', fontSize: 12, fontWeight: '900', letterSpacing: 2 }}>🔥 ROAR OVERDRIVE · 神獸咆哮奧義 🔥</Text>
                     <Text style={{ color: ultPetData.color, fontSize: 28, fontWeight: '900' }}>【{ultPetData.skillName}】</Text>
                   </View>
                 </Animated.View>
 
+                {/* 第二階段：實質招式動畫轟向棋盤 */}
                 <Animated.View style={{ ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', opacity: ultSlideAnim }}>
                   {ultPetData.ultFx === 'claw' ? (
                     <>
