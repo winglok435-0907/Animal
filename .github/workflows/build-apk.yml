@@ -27,7 +27,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y imagemagick libheif-examples
-
       - name: Create Expo Project, Copy 39 Images & Generate 10 Audio Tracks
         run: |
           npx create-expo-app@latest temp-app --template blank@sdk-52 --yes
