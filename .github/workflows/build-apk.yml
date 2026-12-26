@@ -61,32 +61,32 @@ jobs:
             buf.write("data", 36);
             buf.writeUInt32LE(samples.length * 2, 40);
             for (let i = 0; i < samples.length; i++) {
-              const v = Math.max(-1, Math.min(1, samples[i]));
-              buf.writeInt16LE(Math.round(v * 32767), 44 + i * 2);
+              const s = Math.max(-1, Math.min(1, samples[i]));
+              buf.writeInt16LE(Math.round(s * 32767), 44 + i * 2);
             }
             fs.writeFileSync("temp-app/assets/" + name, buf);
           }
-          function tone(freq, dur, vol = 0.8, decay = 3.5, saw = false) {
-            const n = Math.floor(SR * dur);
+          function tone(freq, dur, vol = 0.5, decay = 3.5, saw = false) {
+            const len = Math.floor(SR * dur);
             const out = [];
-            for (let i = 0; i < n; i++) {
-const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
+            for (let i = 0; i < len; i++) {
+              const t = i / SR;
+              const env = Math.exp(-t * decay);
+              const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
               out.push(s * env * vol);
             }
             return out;
           }
-            return out;
-          }
-          saveWav("sfx_click.wav", tone(880, 0.08, 0.85, 25));
+          saveWav("sfx_click.wav", tone(880, 0.08, 0.45, 25));
           saveWav("sfx_swap.wav", tone(420, 0.12, 0.8, 12).concat(tone(660, 0.12, 0.8, 12)));
-          saveWav("sfx_match.wav", tone(587.33, 0.12, 0.88, 8).concat(tone(880, 0.22, 0.88, 6)));
-          saveWav("sfx_combo.wav", tone(659.25, 0.09, 0.9, 8).concat(tone(987.77, 0.09, 0.9, 8), tone(1318.5, 0.25, 0.92, 5)));
-          const bomb = [];
+          saveWav("sfx_match.wav", tone(587.33, 0.12, 0.88, 8).concat(tone(880, 0.2, 0.9, 6)));
+          saveWav("sfx_combo.wav", tone(659.25, 0.09, 0.9, 8).concat(tone(987.77, 0.09, 0.9, 8), tone(1318.5, 0.24, 0.95, 5)));
+          const boom = [];
           for (let i = 0; i < Math.floor(SR * 0.45); i++) {
             const t = i / SR;
-            bomb.push((Math.sin(2 * Math.PI * Math.max(45, 160 - 240 * t) * t) * 0.8 + (Math.random() - 0.5) * Math.exp(-10 * t)) * 0.92 * Math.exp(-6 * t));
+            boom.push((Math.sin(2 * Math.PI * Math.max(45, 160 - 240 * t) * t) * Math.exp(-t * 7)) * 0.9);
           }
-          saveWav("sfx_bomb.wav", bomb);
+          saveWav("sfx_bomb.wav", boom);
           saveWav("sfx_ult.wav", tone(330, 0.3, 0.85, 2, true).concat(tone(554.37, 0.35, 0.85, 2, true), tone(659.25, 0.4, 0.9, 1.8, true), tone(880, 0.55, 0.95, 1.5)));
           saveWav("sfx_gacha.wav", [523.25, 659.25, 783.99, 1046.5, 1318.5].flatMap(f => tone(f, 0.12, 0.55, 6)));
           saveWav("sfx_win.wav", [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].flatMap(f => tone(f, 0.15, 0.6, 5)));
@@ -108,7 +108,7 @@ const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
             convert -size 48x48 xc:"#0B0F2F" -fill "#00F5D4" -gravity center -pointsize 28 -annotate 0 "神" temp-app/assets/favicon.png
           fi
 
- - name: Install Dependencies & Prebuild Android
+      - name: Install Dependencies & Prebuild Android
         run: |
           cd temp-app
           npx expo install expo-av expo-asset expo-file-system @react-native-async-storage/async-storage
@@ -119,10 +119,7 @@ const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
       - name: Generate Release Keystore
         run: |
           cd temp-app/android/app
-          keytool -genkey -v -keystore petpop-release.keystore \
-            -alias petpop-key -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass "PetPop2026" -keypass "PetPop2026" \
-            -dname "CN=PetPop, OU=Game, O=WingLok, L=HK, S=HK, C=HK"
+          keytool -genkey -v -keystore petpop-release.keystore -alias petpop-key -keyalg RSA -keysize 2048 -validity 10000 -storepass "PetPop2026" -keypass "PetPop2026" -dname "CN=PetPop, OU=Game, O=WingLok, L=HK, S=HK, C=HK"
 
       - name: Configure Gradle Signing, NoCompress Audio & ProGuard
         run: |
@@ -135,9 +132,9 @@ const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
           echo "-dontwarn com.google.android.exoplayer2.**" >> android/app/proguard-rules.pro
           echo "-dontwarn androidx.media3.**" >> android/app/proguard-rules.pro
           node -e '
-            const fs = require("fs");
-            let g = fs.readFileSync("android/app/build.gradle", "utf8");
-            const signBlock = `
+          const fs = require("fs");
+          let g = fs.readFileSync("android/app/build.gradle", "utf8");
+          const signBlock = `
             androidResources {
                 noCompress += ["wav", "jpg", "JPG"]
             }
@@ -150,9 +147,9 @@ const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
                 }
             }
             buildTypes {`;
-            g = g.replace("buildTypes {", signBlock);
-            g = g.replace(/release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.debug/, (m) => m.replace("signingConfigs.debug", "signingConfigs.release"));
-            fs.writeFileSync("android/app/build.gradle", g);
+          g = g.replace("buildTypes {", signBlock);
+          g = g.replace(/release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.debug/, (m) => m.replace("signingConfigs.debug", "signingConfigs.release"));
+          fs.writeFileSync("android/app/build.gradle", g);
           '
 
       - name: Build Release APK
