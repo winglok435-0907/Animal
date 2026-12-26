@@ -87,11 +87,11 @@ const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
             bomb.push((Math.sin(2 * Math.PI * Math.max(45, 160 - 240 * t) * t) * 0.8 + (Math.random() - 0.5) * Math.exp(-10 * t)) * 0.92 * Math.exp(-6 * t));
           }
           saveWav("sfx_bomb.wav", bomb);
-          saveWav("sfx_ult.wav", tone(330, 0.3, 0.85, 2, true).concat(tone(554.37, 0.35, 0.9, 2, true), tone(880, 0.65, 0.95, 3)));
+          saveWav("sfx_ult.wav", tone(330, 0.3, 0.85, 2, true).concat(tone(554.37, 0.35, 0.85, 2, true), tone(659.25, 0.4, 0.9, 1.8, true), tone(880, 0.55, 0.95, 1.5)));
           saveWav("sfx_gacha.wav", [523.25, 659.25, 783.99, 1046.5, 1318.5].flatMap(f => tone(f, 0.12, 0.55, 6)));
-          saveWav("sfx_win.wav", [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].flatMap((f, idx) => tone(f, idx === 3 || idx === 5 ? 0.35 : 0.13, 0.9, 3.5)));
-          saveWav("bgm_lobby.wav", [220, 261.63, 329.63, 392, 329.63, 261.63, 196, 246.94, 220, 261.63, 329.63, 392, 440, 392, 329.63, 261.63].flatMap(f => tone(f, 0.25, 0.42, 3.2)));
-          saveWav("bgm_battle.wav", [146.83, 146.83, 220, 146.83, 261.63, 220, 196, 220, 146.83, 146.83, 293.66, 261.63, 220, 196, 174.61, 220].flatMap(f => tone(f, 0.22, 0.45, 4.5, true)));
+          saveWav("sfx_win.wav", [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].flatMap(f => tone(f, 0.15, 0.6, 5)));
+          saveWav("bgm_lobby.wav", [220, 261.63, 329.63, 392, 329.63, 261.63, 246.94, 293.66].flatMap(f => tone(f, 0.45, 0.22, 1.8)));
+          saveWav("bgm_battle.wav", [146.83, 146.83, 220, 146.83, 261.63, 246.94, 220, 196].flatMap(f => tone(f, 0.32, 0.24, 2.2, true)));
           console.log("All 10 WAV files generated!");
           '
           ls -lh temp-app/assets/*.wav
@@ -99,11 +99,13 @@ const s = saw ? ((freq * t) % 1) * 2 - 1 : Math.sin(2 * Math.PI * freq * t);
           if [ -f "icon.png" ]; then
             cp icon.png temp-app/assets/icon.png
             cp icon.png temp-app/assets/splash-icon.png
-            convert icon.png -resize 656x656 -background none -gravity center -extent 1024x1024 temp-app/assets/adaptive-icon.png
+            convert icon.png -resize 680x680 -background "#0B0F2F" -gravity center -extent 1024x1024 temp-app/assets/adaptive-icon.png
+            convert icon.png -resize 48x48 temp-app/assets/favicon.png
           else
-            convert -size 1024x1024 xc:"#0B0F29" -fill "#00F5D4" -gravity center -pointsize 240 -annotate 0 "神獸" temp-app/assets/icon.png
+            convert -size 1024x1024 xc:"#0B0F2F" -fill "#00F5D4" -gravity center -pointsize 190 -annotate 0 "神獸" temp-app/assets/icon.png
             cp temp-app/assets/icon.png temp-app/assets/splash-icon.png
-            convert -size 1024x1024 xc:none -fill "#00F5D4" -gravity center -pointsize 220 -annotate 0 "神獸" temp-app/assets/adaptive-icon.png
+            cp temp-app/assets/icon.png temp-app/assets/adaptive-icon.png
+            convert -size 48x48 xc:"#0B0F2F" -fill "#00F5D4" -gravity center -pointsize 28 -annotate 0 "神" temp-app/assets/favicon.png
           fi
 
       - name: Install Dependencies & Prebuild Android
