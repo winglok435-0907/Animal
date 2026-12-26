@@ -35,9 +35,8 @@ jobs:
           mkdir -p temp-app/assets
           cp *.jpg temp-app/assets/ 2>/dev/null || true
           cp *.JPG temp-app/assets/ 2>/dev/null || true
-          (heif-convert temp-app/assets/loading_bg.JPG temp-app/assets/l_tmp.jpg || cp temp-app/assets/loading_bg.JPG temp-app/assets/l_tmp.jpg) && convert temp-app/assets/l_tmp.jpg -resize 1080x temp-app/assets/loading_bg.JPG || true
-          (heif-convert temp-app/assets/map_bg.JPG temp-app/assets/m_tmp.jpg || cp temp-app/assets/map_bg.JPG temp-app/assets/m_tmp.jpg) && convert temp-app/assets/m_tmp.jpg -resize 1080x temp-app/assets/map_bg.JPG || true
-          node -e '
+         
+          node -e 'const fs=require("fs");["loading_bg.JPG","map_bg.JPG"].forEach(f=>{const p="temp-app/assets/"+f;if(!fs.existsSync(p)||fs.statSync(p).size<5000){fs.writeFileSync(p,Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==","base64"))}})'
           const fs = require("fs");
           const SR = 22050;
           function saveWav(name, samples) {
